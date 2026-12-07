@@ -59,7 +59,7 @@ Marlon krijgt een ntfy-push bij elke definitieve boeking van een lid of gast op 
 - **Lookup faalt:** geen push en een `console.warn` met het boekings-id. De boeking blijft staan.
 - **Testvlag:** `profiles.is_test` van het lid of een testadres volgens `isTestEmail`; bij een gast `is_test` van het lid dat uitnodigt of een testadres van de gast; bij de extra les ook de bestaande `args.test`. Het prefix "TEST: " loopt via `withTestPrefix`.
 - **Tests:** `npm run test:ntfy` (`scripts/ntfy/booking-push.test.mts` en `scripts/ntfy/signup.test.mts`).
-- **Runbook na de merge:** (1) topic `tmc-boekingen` reserveren in het ntfy-account als deny-all, (2) `NTFY_BOOKINGS_TOPIC=tmc-boekingen` in Vercel Production en opnieuw deployen, (3) in de ntfy-app op beide telefoons abonneren op `tmc-boekingen`.
+- **Runbook, in deze volgorde:** (1) topic `tmc-boekingen` reserveren in het ntfy-account als deny-all, (2) `NTFY_BOOKINGS_TOPIC=tmc-boekingen` zetten in Vercel Production, (3) mergen, zodat de deploy de variabele meepakt, (4) in de ntfy-app op beide telefoons abonneren op `tmc-boekingen`.
 
 ## Ledger
 
