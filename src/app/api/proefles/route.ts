@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { addSubscriber, GROUPS } from "@/lib/mailerlite";
 import { sendNotification } from "@/lib/ntfy";
 import { isTestEmail } from "@/lib/test-email";
+import { buildSignupNotification } from "@/lib/ntfy-signup";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordLeadAttribution } from "@/lib/attribution/record";
 
@@ -143,6 +144,19 @@ export async function POST(request: Request) {
 
     await storeTrialRequest(input);
 
+    // Stafmelding met naam, telefoon en e-mail (src/lib/ntfy-signup.ts); dat
+    // kan sinds PR #365. Voorkeur, ervaring en bericht zijn vrije tekst en
+    // blijven buiten de melding.
+    const signup = buildSignupNotification({
+      // COPY: confirm met Marlon
+      what: "Proefles-aanvraag",
+      name: input.name,
+      phone: input.phone,
+      email: input.email,
+      // COPY: confirm met Marlon
+      source: "terugbelformulier",
+    });
+
     await Promise.all([
       addSubscriber({
         email: input.email,
@@ -152,10 +166,9 @@ export async function POST(request: Request) {
         },
         groups: GROUPS.PROEFLES ? [GROUPS.PROEFLES] : [],
       }),
-      // Geen persoonsgegevens in ntfy (PR #205); de melding verwijst alleen.
       sendNotification(
-        "Nieuwe proefles aanvraag!",
-        "Nieuwe proefles-aanvraag. Bekijk hem in de admin onder Proeflessen (/app/admin/proeflessen).",
+        signup.title,
+        signup.message,
         "muscle,fire",
         { test: isTestEmail(input.email) },
       ),

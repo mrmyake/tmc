@@ -10,6 +10,8 @@ import { emitEvent } from "@/lib/events/emit";
 import { getCatalogue } from "@/lib/catalogue";
 import { sendNotification } from "@/lib/ntfy";
 import { isTrialNotificationTest } from "@/lib/test-email";
+import { VRIJ_TRAINEN_LABEL, buildSignupNotification, trialSource } from "@/lib/ntfy-signup";
+import { loadSessionSignupContext } from "@/lib/ntfy-signup-context";
 import { formatWeekdayDate, formatTimeRange } from "@/lib/format-date";
 import { bookingTimes } from "@/lib/member/booking-times";
 import { sendTrialBookingConfirmationEmail } from "@/lib/trial-booking-email";
@@ -315,30 +317,64 @@ async function redeemTrialCodeBooking(args: RedeemArgs): Promise<StartTrialBooki
     participantId: trialBookingId,
   });
 
-  // Staf-melding zonder persoonsgegevens (PR #205): het topic is openbaar.
-  // Bij een proefuur vrij trainen alleen dat er een proefuur is geboekt, met
-  // datum en tijd van het slot; geen naam, code of boeking-id.
+  // Stafmelding met de gegevens van de bezoeker (src/lib/ntfy-signup.ts):
+  // naam, les, tijd, telefoon, e-mail en de bron. Dat kan sinds PR #365: het
+  // topic is niet anoniem leesbaar en elke post draagt het access token.
+  // Nooit de code zelf: codes staan nergens leesbaar (spec-proefles-funnel.md),
+  // de code staat bij de boeking in de admin.
+  //
+  // Beide takken plannen de melding met after(), niet met een losse promise:
+  // Vercel mag een functie na de respons bevriezen, en dan valt de melding
+  // stil weg. after() houdt de functie in leven tot de callback klaar is en
+  // vertraagt de respons aan de bezoeker niet. sendNotification en de
+  // lookup throwen nooit.
   if (result.slot_start_at && result.slot_end_at) {
-    const slotStart = new Date(result.slot_start_at);
-    const slotEnd = new Date(result.slot_end_at);
-    void sendNotification(
+    // Proefuur vrij trainen: alles staat al in scope, geen lookup.
+    const signup = buildSignupNotification({
       // COPY: confirm met Marlon
-      "Proefuur vrij trainen geboekt!",
-      // COPY: confirm met Marlon
-      `Proefuur vrij trainen geboekt: ${formatWeekdayDate(slotStart)} · ${formatTimeRange(slotStart, slotEnd)}. Zie Proefuren vandaag in het admin-rooster.`,
-      "ticket,muscle",
-      { test: isTrialNotificationTest(args.isTest, args.email) },
-    );
+      what: "Proefuur vrij trainen",
+      name: args.name,
+      lesson: VRIJ_TRAINEN_LABEL,
+      startAt: result.slot_start_at,
+      endAt: result.slot_end_at,
+      phone: phone.e164,
+      email: args.email,
+      source: trialSource(args.campaignSlug),
+    });
+    after(async () => {
+      await sendNotification(
+        signup.title,
+        signup.message,
+        "ticket,muscle",
+        { test: isTrialNotificationTest(args.isTest, args.email) },
+      );
+    });
   } else {
-    void sendNotification(
-      "Proefles geboekt met code!",
-      // Zonder de code zelf: het topic is openbaar en codes staan nergens
-      // leesbaar (spec-proefles-funnel.md). De code staat bij de boeking in
-      // de admin.
-      `Proefles-boeking ${trialBookingId} is gratis geboekt met een proefcode. Zie de sessie in het admin-rooster.`,
-      "ticket,muscle",
-      { test: isTrialNotificationTest(args.isTest, args.email) },
-    );
+    // Lesnaam en eindtijd komen uit een eigen lookup die nooit throwt; faalt
+    // die, dan gaat de tekst zonder gegevens de deur uit.
+    after(async () => {
+      const session = await loadSessionSignupContext(admin, args.sessionId);
+      const signup = session
+        ? buildSignupNotification({
+            // COPY: confirm met Marlon
+            what: "Proefles met code",
+            name: args.name,
+            lesson: session.lesson,
+            startAt: session.startAt,
+            endAt: session.endAt,
+            phone: phone.e164,
+            email: args.email,
+            source: trialSource(args.campaignSlug),
+          })
+        : null;
+      await sendNotification(
+        signup?.title ?? "Proefles geboekt met code!",
+        signup?.message ??
+          `Proefles-boeking ${trialBookingId} is gratis geboekt met een proefcode. Zie de sessie in het admin-rooster.`,
+        "ticket,muscle",
+        { test: isTrialNotificationTest(args.isTest, args.email) },
+      );
+    });
   }
 
   if ((result.prior_free_count ?? 0) > 0) {

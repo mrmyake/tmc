@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { addSubscriber, GROUPS } from "@/lib/mailerlite";
 import { sendNotification } from "@/lib/ntfy";
 import { isTestEmail } from "@/lib/test-email";
+import { buildSignupNotification } from "@/lib/ntfy-signup";
 import { utmToMailerliteFields, type UtmParams } from "@/lib/utm";
 
 interface LeadPayload {
@@ -20,6 +21,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing fields" }, { status: 400 });
     }
 
+    // Stafmelding met naam, e-mail en bron (src/lib/ntfy-signup.ts).
+    const signup = buildSignupNotification({
+      // COPY: confirm met Marlon
+      what: "Blijf op de hoogte",
+      name,
+      email,
+      source: signupPath,
+    });
+
     await Promise.all([
       addSubscriber({
         email,
@@ -28,8 +38,8 @@ export async function POST(request: Request) {
         groups: GROUPS.INFO_INTERESTED ? [GROUPS.INFO_INTERESTED] : [],
       }),
       sendNotification(
-        "Blijf op de hoogte aanmelding",
-        "Nieuwe aanmelding via de blijf-op-de-hoogte banner. Adres staat in MailerLite, groep Early Member Interested.",
+        signup.title,
+        signup.message,
         "bell",
         { test: isTestEmail(email) },
       ),

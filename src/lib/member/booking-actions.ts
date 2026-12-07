@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emitEvent } from "@/lib/events/emit";
@@ -17,6 +18,8 @@ import { NO_COVERAGE_COPY, WEEKLY_CAP_REACHED_COPY, type ExtraClassOffer } from 
 import { processPaymentRefund } from "@/lib/refunds/process";
 import { euroLabel } from "@/lib/extra-class/core";
 import { notifyTrainerLastMinuteBooking } from "@/lib/alerts/last-minute-trainer";
+import { notifyBookingPush } from "@/lib/alerts/booking-push";
+import { memberBookingPushSource } from "@/lib/alerts/booking-push-core";
 
 function siteUrl(): string {
   return process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.themovementclub.nl";
@@ -352,6 +355,21 @@ export async function createBooking(
       sessionId,
       source: result.waitlist_confirmed ? "waitlist" : "member",
       participantId: result.booking_id,
+    });
+  }
+
+  // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"), voor
+  // groepsles en vrij trainen. Alleen hier, na `ok: true` van de RPC; een
+  // herhaling geeft already_booked en komt hier niet. Gepland met after():
+  // de push begint met databasequeries, en een losse promise mag Vercel na
+  // de respons bevriezen. after() houdt de functie in leven tot de callback
+  // klaar is en vertraagt de respons aan het lid niet. De helper throwt
+  // nooit en doet niets zonder NTFY_BOOKINGS_TOPIC.
+  const pushSource = memberBookingPushSource(result);
+  if (pushSource && result.booking_id) {
+    const pushBookingId = result.booking_id;
+    after(async () => {
+      await notifyBookingPush({ source: pushSource, participantId: pushBookingId });
     });
   }
 

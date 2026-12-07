@@ -4,6 +4,8 @@ import { getMollieClient } from "@/lib/mollie";
 import { emitEvent } from "@/lib/events/emit";
 import { sendNotification } from "@/lib/ntfy";
 import { isTrialNotificationTest } from "@/lib/test-email";
+import { buildSignupNotification, trialSource } from "@/lib/ntfy-signup";
+import { loadTrialSignupContext } from "@/lib/ntfy-signup-context";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { sendTrialBookingConfirmationEmail } from "@/lib/trial-booking-email";
 import { cancelIfSessionCancelled } from "@/lib/trial-booking-paid-on-cancelled-session";
@@ -246,9 +248,27 @@ export async function GET(req: Request) {
           amountCents: paidAmountCents,
         });
       });
+      // Zelfde stafmelding als de webhook, met de gegevens van de bezoeker
+      // (src/lib/ntfy-signup.ts). De lookup throwt nooit; faalt die, dan
+      // gaat de tekst zonder gegevens de deur uit.
+      const signupContext = await loadTrialSignupContext(admin, trial.id);
+      const signup = signupContext
+        ? buildSignupNotification({
+            // COPY: confirm met Marlon
+            what: "Proefles geboekt",
+            name: trial.name,
+            lesson: signupContext.lesson,
+            startAt: signupContext.startAt,
+            endAt: signupContext.endAt,
+            phone: trial.phone,
+            email: trial.email,
+            source: trialSource(signupContext.actionPage),
+          })
+        : null;
       await sendNotification(
-        "Nieuwe proefles-boeking!",
-        `Proefles-boeking ${trial.id} is betaald (via reconciliatie). Zie de sessie in het admin-rooster.`,
+        signup?.title ?? "Nieuwe proefles-boeking!",
+        signup?.message ??
+          `Proefles-boeking ${trial.id} is betaald (via reconciliatie). Zie de sessie in het admin-rooster.`,
         "muscle,fire",
         { test: isTrialNotificationTest(trial.is_test, trial.email) },
       );

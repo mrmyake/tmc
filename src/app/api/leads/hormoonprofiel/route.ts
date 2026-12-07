@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { addSubscriber } from "@/lib/mailerlite";
 import { sendNotification } from "@/lib/ntfy";
 import { isTestEmail } from "@/lib/test-email";
+import { buildSignupNotification } from "@/lib/ntfy-signup";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeLeadAttribution } from "@/lib/attribution/params";
 import { recordLeadAttribution } from "@/lib/attribution/record";
@@ -104,6 +105,15 @@ export async function POST(request: Request) {
   }
 
   const name = `${input.firstName} ${input.lastName}`.trim();
+  const signup = buildSignupNotification({
+    // COPY: confirm met Marlon
+    what: "Hormoonprofiel kennismaking",
+    name,
+    phone: input.phone,
+    email: input.email,
+    // COPY: confirm met Marlon
+    source: `hormoonprofiel (${input.variant})`,
+  });
   const groupId = (process.env.MAILERLITE_HORMOONPROFIEL_GROUP_ID ?? "").trim();
   const steps: [string, () => Promise<unknown>][] = [
     [
@@ -139,14 +149,13 @@ export async function POST(request: Request) {
     ],
     [
       "ntfy",
-      // Het topic is publiek: geen persoonsgegevens in de tekst. Buiten
-      // productie zet sendNotification zelf "TEST: " voor de titel.
+      // Naam, telefoon, e-mail en bron; dat kan sinds PR #365. Het bericht
+      // is vrije tekst en blijft buiten de melding. Buiten productie zet
+      // sendNotification zelf "TEST: " voor de titel.
       () =>
         sendNotification(
-          // COPY: confirm met Marlon
-          "Hormoonprofiel: kennismaking aangevraagd!",
-          // COPY: confirm met Marlon
-          "Nieuwe kennismaking. Gegevens staan in de mail aan Marlon en in het admin-dashboard.",
+          signup.title,
+          signup.message,
           "eyes,star",
           { test: isTestEmail(input.email) },
         ),

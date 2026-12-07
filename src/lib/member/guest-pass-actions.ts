@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import GuestConfirmation from "@/emails/guest_confirmation";
 import { formatTimeRange, formatWeekdayDate } from "@/lib/format-date";
 import { notifyTrainerLastMinuteBooking } from "@/lib/alerts/last-minute-trainer";
+import { notifyBookingPush } from "@/lib/alerts/booking-push";
 import {
   allocationFor,
   currentPeriod,
@@ -360,6 +362,15 @@ export async function bookGuest(
       sessionId: input.sessionId,
       source: "guest",
       participantId: result.guest_booking_id,
+    });
+    // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"):
+    // alleen na `ok: true` van de RPC (een herhaling geeft already_booked).
+    // Gepland met after(): de push begint met databasequeries, en een losse
+    // promise mag Vercel na de respons bevriezen. after() vertraagt de
+    // respons aan het lid niet. De helper throwt nooit.
+    const pushGuestBookingId = result.guest_booking_id;
+    after(async () => {
+      await notifyBookingPush({ source: "guest", participantId: pushGuestBookingId });
     });
   }
 

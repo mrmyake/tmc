@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { addSubscriber, GROUPS } from "@/lib/mailerlite";
 import { sendNotification } from "@/lib/ntfy";
 import { isTestEmail } from "@/lib/test-email";
+import { buildSignupNotification, intakeSource } from "@/lib/ntfy-signup";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeLeadAttribution } from "@/lib/attribution/params";
 import { recordLeadAttribution } from "@/lib/attribution/record";
@@ -92,6 +93,15 @@ export async function POST(request: Request) {
   }
 
   const name = `${input.firstName} ${input.lastName}`.trim();
+  const signup = buildSignupNotification({
+    // COPY: confirm met Marlon
+    what: "Intake 12 weken programma",
+    name,
+    phone: input.phone,
+    email: input.email,
+    preferredDay: input.day,
+    source: intakeSource(params.utm_campaign, input.signupPath),
+  });
   const steps: [string, () => Promise<unknown>][] = [
     [
       "mailerlite",
@@ -119,12 +129,12 @@ export async function POST(request: Request) {
     ],
     [
       "ntfy",
-      // Het topic is publiek: geen persoonsgegevens in de tekst.
+      // Naam, telefoon, e-mail, voorkeursdag (keuzelijst) en bron; dat kan
+      // sinds PR #365. Het bericht is vrije tekst en blijft buiten de melding.
       () =>
         sendNotification(
-          "12 Weken Programma: intake aanvraag!",
-          // COPY: confirm met Marlon
-          "Nieuwe intake-aanvraag. Gegevens staan in de mail aan Marlon en in het admin-dashboard.",
+          signup.title,
+          signup.message,
           "eyes,star",
           { test: isTestEmail(input.email) },
         ),

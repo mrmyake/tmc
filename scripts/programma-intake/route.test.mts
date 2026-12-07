@@ -136,8 +136,14 @@ test("geslaagde inzending: eerst opslaan, dan alle vier de kanalen", async () =>
 
   const ntfy = to("https://ntfy.sh");
   assert.equal(ntfy.length, 1);
-  assert.equal(ntfy[0].body, "Nieuwe intake-aanvraag. Gegevens staan in de mail aan Marlon en in het admin-dashboard.");
-  assert.doesNotMatch(String(ntfy[0].body), /Noor|noor@|0612|\+31/, "geen persoonsgegevens op het publieke topic");
+  // Sinds de terugdraai van PR #205 draagt de melding naam, telefoon,
+  // e-mail, voorkeursdag en bron; het vrije-tekstveld message nooit.
+  assert.equal(ntfy[0].headers.title, "TEST: Intake 12 weken programma: Noor de Vries");
+  assert.equal(
+    ntfy[0].body,
+    ["+31612345678", "noor@example.com", "Voorkeur: dinsdag", "Bron: programma"].join("\n"),
+  );
+  assert.doesNotMatch(String(ntfy[0].body), /Hallo|Marlon/, "vrije tekst hoort niet in de melding");
 
   const ms = to("https://api.mailersend.com");
   assert.equal(ms.length, 1);

@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { emitEvent } from "@/lib/events/emit";
 import { sendNotification } from "@/lib/ntfy";
 import { isTrialNotificationTest } from "@/lib/test-email";
+import { buildSignupNotification, trialSource } from "@/lib/ntfy-signup";
+import { loadTrialSignupContext } from "@/lib/ntfy-signup-context";
 import { sendTrialBookingConfirmationEmail } from "@/lib/trial-booking-email";
 import { syncPaymentRefundsFromMollie } from "@/lib/refunds/process";
 import {
@@ -258,9 +260,27 @@ export async function POST(request: Request) {
         await sendTrialBookedToGa4({ trialBookingId: trial.id, amountCents });
       });
 
+      // Stafmelding met de gegevens van de bezoeker (src/lib/ntfy-signup.ts).
+      // Les, tijd en actiepagina komen uit een eigen lookup die nooit throwt;
+      // faalt die, dan gaat de tekst zonder gegevens de deur uit.
+      const signupContext = await loadTrialSignupContext(admin, trial.id);
+      const signup = signupContext
+        ? buildSignupNotification({
+            // COPY: confirm met Marlon
+            what: "Proefles geboekt",
+            name: trial.name,
+            lesson: signupContext.lesson,
+            startAt: signupContext.startAt,
+            endAt: signupContext.endAt,
+            phone: trial.phone,
+            email: trial.email,
+            source: trialSource(signupContext.actionPage),
+          })
+        : null;
       await sendNotification(
-        "Nieuwe proefles-boeking!",
-        `Proefles-boeking ${trial.id} is betaald. Zie de sessie in het admin-rooster.`,
+        signup?.title ?? "Nieuwe proefles-boeking!",
+        signup?.message ??
+          `Proefles-boeking ${trial.id} is betaald. Zie de sessie in het admin-rooster.`,
         "muscle,fire",
         { test: isTrialNotificationTest(trial.is_test, trial.email) },
       );
