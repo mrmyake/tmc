@@ -98,8 +98,14 @@ test("geslaagde inzending: rij, MailerLite-groep, ntfy met TEST-prefix, mail zon
 
   const ntfy = to("https://ntfy.sh");
   assert.equal(ntfy.length, 1);
-  assert.equal(ntfy[0].headers.title, "TEST: Hormoonprofiel: kennismaking aangevraagd!");
-  assert.doesNotMatch(String(ntfy[0].body), /Noor|noor@|0612/);
+  // Sinds de terugdraai van PR #205 draagt de melding naam, telefoon,
+  // e-mail en bron; het vrije-tekstveld message nooit.
+  assert.equal(ntfy[0].headers.title, "TEST: Hormoonprofiel kennismaking: Noor de Vries");
+  assert.equal(
+    ntfy[0].body,
+    ["+31612345678", "noor@example.com", "Bron: hormoonprofiel (standalone)"].join("\n"),
+  );
+  assert.doesNotMatch(String(ntfy[0].body), /Meer energie/, "vrije tekst hoort niet in de melding");
 
   const mail = to("https://api.mailersend.com")[0].body as { subject: string; to: { email: string }[]; html: string };
   assert.equal(mail.subject, "[TEST] Kennismaking hormoonprofiel");
@@ -116,7 +122,7 @@ test("geslaagde inzending: rij, MailerLite-groep, ntfy met TEST-prefix, mail zon
 test("productie: ntfy zonder prefix, mail naar Marlon met het exacte onderwerp", async () => {
   process.env.VERCEL_ENV = "production";
   try { await post(BODY); } finally { delete process.env.VERCEL_ENV; }
-  assert.equal(to("https://ntfy.sh")[0].headers.title, "Hormoonprofiel: kennismaking aangevraagd!");
+  assert.equal(to("https://ntfy.sh")[0].headers.title, "Hormoonprofiel kennismaking: Noor de Vries");
   const mail = to("https://api.mailersend.com")[0].body as { subject: string; to: { email: string }[] };
   assert.equal(mail.subject, "Kennismaking hormoonprofiel");
   assert.equal(mail.to[0].email, "marlon@themovementclub.nl");

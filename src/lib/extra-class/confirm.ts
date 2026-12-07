@@ -5,6 +5,8 @@ import { sendEmail } from "@/lib/email";
 import { sendNotification } from "@/lib/ntfy";
 import { processPaymentRefund } from "@/lib/refunds/process";
 import { notifyTrainerLastMinuteBooking } from "@/lib/alerts/last-minute-trainer";
+import { notifyBookingPush } from "@/lib/alerts/booking-push";
+import { extraClassBookingPushSource } from "@/lib/alerts/booking-push-core";
 import BookingConfirmation from "@/emails/booking_confirmation";
 import { formatRelativeWhen, formatTimeRange } from "@/lib/format-date";
 import { bookingTimes } from "@/lib/member/booking-times";
@@ -17,7 +19,8 @@ import { euroLabel, type ExtraClassOutcome } from "./core";
  * zelf doet tmc.confirm_extra_class_booking (service_role, idempotent);
  * hier alleen het vervolg per uitkomst.
  *
- *  confirmed, confirmed_late: event, bevestigingsmail, trainersmelding.
+ *  confirmed, confirmed_late: event, bevestigingsmail, trainersmelding,
+ *    boekingspush.
  *  released: event (de plek is vrij).
  *  refund_needed: te late betaling zonder plek of buiten de regels: refund-
  *    intentie via tmc.request_booking_refund, direct ingediend bij Mollie via
@@ -104,6 +107,14 @@ export async function applyExtraClassOutcome(args: {
         source: r.waitlist_confirmed ? "waitlist" : "member",
         participantId: bookingId,
       });
+    }
+    // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"):
+    // awaited zoals de trainersmelding hierboven; de helper throwt nooit.
+    // Alleen in deze tak (confirmed, confirmed_late): een herhaalde webhook,
+    // cron of hervatting krijgt already_confirmed en komt hier niet.
+    const pushSource = extraClassBookingPushSource(r.result, r.waitlist_confirmed);
+    if (pushSource) {
+      await notifyBookingPush({ source: pushSource, participantId: bookingId, test: args.test });
     }
     return r.result;
   }

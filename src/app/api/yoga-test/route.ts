@@ -3,6 +3,7 @@ import { sendEmail } from "@/lib/email";
 import { addSubscriber } from "@/lib/mailerlite";
 import { sendNotification } from "@/lib/ntfy";
 import { isTestEmail } from "@/lib/test-email";
+import { buildSignupNotification } from "@/lib/ntfy-signup";
 import { siteUrl } from "@/lib/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeLeadAttribution } from "@/lib/attribution/params";
@@ -33,7 +34,8 @@ import {
  *   MAILERLITE_YOGA_TEST_GROUP_ID, met het veld yoga_test_result. Bestaat het
  *   veld (nog) niet, dan wordt de abonnee zonder veld toegevoegd.
  * - Rate limiting per IP via de generieke teller tmc.register_rate_limited_attempt.
- * - ntfy zonder persoonsgegevens: alleen de les en of er opt-in was.
+ * - ntfy met de voornaam (als die is ingevuld), het e-mailadres, de les en
+ *   of er opt-in was. Geen antwoorden; de zorgvraag komt nooit op de server.
  */
 
 const RATE_SCOPE = "yoga_test";
@@ -129,12 +131,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "mail_failed" }, { status: 502 });
   }
 
+  const signup = buildSignupNotification({
+    // COPY: confirm met Marlon
+    what: "Yoga-test",
+    name,
+    // COPY: confirm met Marlon
+    titleWithoutName: "Yoga-test uitslag",
+    // COPY: confirm met Marlon
+    detail: `Uitslag ${outcome.name}, ${optIn ? "met" : "zonder"} opt-in`,
+    email,
+    // COPY: confirm met Marlon
+    source: "yoga-test",
+  });
+
   await Promise.all([
     optIn ? subscribeToTips(email, name, outcome.name) : Promise.resolve(),
-    // Geen persoonsgegevens in ntfy (PR #205): alleen de les en de opt-in.
     sendNotification(
-      "Nieuwe yoga-test uitslag",
-      `Uitslag ${outcome.name}, ${optIn ? "met" : "zonder"} opt-in.`,
+      signup.title,
+      signup.message,
       "yoga_mat",
       { test: isTestEmail(email) },
     ),

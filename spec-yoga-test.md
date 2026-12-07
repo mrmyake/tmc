@@ -147,7 +147,7 @@ Events `yoga_test_start`, `yoga_test_complete` (met uitslag), `yoga_test_book_cl
 - **Slugs.** Niet in deze PR.
 - **Analytics.** Vier events met een `hasConsent()`-poort, geregistreerd in `spec-analytics.md`. Geen Meta-pixel in de code, dus geen Meta-events.
 - **Degradatie.** Bestaat JOUWYOGA nog niet (of is hij ingetrokken, op of verlopen), dan toont de uitslag geen codeblok en de knop "Boek je proefles" naar de betaalde kaart; de mail laat de code weg. Ontbreekt `MAILERLITE_YOGA_TEST_GROUP_ID`, dan wordt de opt-in overgeslagen met een waarschuwing in de logs. Weigert MailerLite het veld `yoga_test_result`, dan wordt de abonnee zonder veld toegevoegd.
-- **Privacy.** De zorgvraag (vraag 8) blijft in de browser en wordt nooit naar de server gestuurd. ntfy bevat geen persoonsgegevens.
+- **Privacy.** De zorgvraag (vraag 8) blijft in de browser en wordt nooit naar de server gestuurd. De ntfy-melding bevat sinds PR #PRNUM de voornaam (als die is ingevuld), het e-mailadres, de les en of er opt-in was; nooit antwoorden. Zonder naam is de titel "Yoga-test uitslag". Achtergrond in `spec-community-growth.md`, ledger-regel bij PR #205.
 
 ## Ledger
 

@@ -7,6 +7,7 @@ import { sendEmail } from "@/lib/email";
 import GuestConfirmation from "@/emails/guest_confirmation";
 import { formatTimeRange, formatWeekdayDate } from "@/lib/format-date";
 import { notifyTrainerLastMinuteBooking } from "@/lib/alerts/last-minute-trainer";
+import { notifyBookingPush } from "@/lib/alerts/booking-push";
 import {
   allocationFor,
   currentPeriod,
@@ -361,6 +362,10 @@ export async function bookGuest(
       source: "guest",
       participantId: result.guest_booking_id,
     });
+    // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"): ook
+    // fire-and-forget, alleen na `ok: true` van de RPC (een herhaling geeft
+    // already_booked). De helper throwt nooit.
+    void notifyBookingPush({ source: "guest", participantId: result.guest_booking_id });
   }
 
   // 4. Sessie-details puur voor de bevestigingsmail; de gate zat in de RPC.

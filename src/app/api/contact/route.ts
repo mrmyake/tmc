@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { addSubscriber, GROUPS } from "@/lib/mailerlite";
 import { sendNotification } from "@/lib/ntfy";
 import { isTestEmail } from "@/lib/test-email";
+import { buildSignupNotification } from "@/lib/ntfy-signup";
 
 export async function POST(request: Request) {
   try {
@@ -10,6 +11,18 @@ export async function POST(request: Request) {
     if (!data.email || !data.name) {
       return NextResponse.json({ error: "Missing fields" }, { status: 400 });
     }
+
+    // Stafmelding met naam, telefoon en e-mail (src/lib/ntfy-signup.ts).
+    // Onderwerp en bericht zijn vrije tekst en blijven buiten de melding.
+    const signup = buildSignupNotification({
+      // COPY: confirm met Marlon
+      what: "Contactbericht",
+      name: data.name,
+      phone: data.phone,
+      email: data.email,
+      // COPY: confirm met Marlon
+      source: "contactformulier",
+    });
 
     await Promise.all([
       addSubscriber({
@@ -23,8 +36,8 @@ export async function POST(request: Request) {
         groups: GROUPS.CONTACT ? [GROUPS.CONTACT] : [],
       }),
       sendNotification(
-        "Nieuw contactbericht",
-        "Nieuw bericht via het contactformulier. Inhoud staat in MailerLite, groep Contact.",
+        signup.title,
+        signup.message,
         "speech_balloon",
         { test: isTestEmail(data.email) },
       ),

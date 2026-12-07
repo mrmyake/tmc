@@ -5,6 +5,8 @@ import type { MollieMode } from "@/lib/mollie";
 import { mollieWebhookUrl } from "@/lib/site-url";
 import { emitEvent } from "@/lib/events/emit";
 import { sendNotification } from "@/lib/ntfy";
+import { buildSignupNotification, euroAmount } from "@/lib/ntfy-signup";
+import { loadOrderSignupContext } from "@/lib/ntfy-signup-context";
 import { sendOrderConfirmation } from "@/lib/orders/order-confirmation";
 import { sendPurchaseToGa4 } from "@/lib/orders/ga-purchase";
 import { syncMembershipAccess } from "@/lib/access/sync";
@@ -257,15 +259,41 @@ export async function runActivationChain(
         //
         // pt_order (PT-agenda C1): losse-sessie- of programma-betaling;
         // er hoort geen membership bij, de sessies staan al geboekt.
+        //
+        // De melding draagt de gegevens van de koper (src/lib/ntfy-signup.ts):
+        // naam, product uit tmc.catalogue, het ontvangen bedrag, telefoon en
+        // e-mail. De lookup heeft een eigen try/catch en throwt nooit; faalt
+        // die of is er geen profiel, dan gaat de tekst zonder gegevens de
+        // deur uit.
+        const buyer = await loadOrderSignupContext(supabase, orderId, profileId);
+        const signup = buyer
+          ? buildSignupNotification({
+              // COPY: confirm met Marlon
+              what: activation.needs_subscription
+                ? "Nieuw abonnement"
+                : activation.pt_order
+                  ? "PT betaald"
+                  : "Product verkocht",
+              name: buyer.name,
+              lesson: buyer.product,
+              // COPY: confirm met Marlon
+              detail: `${euroAmount(amountCents)} ontvangen`,
+              phone: buyer.phone,
+              email: buyer.email,
+              reference: `Order ${orderId}`,
+            })
+          : null;
         await sendNotification(
-          activation.needs_subscription
-            ? "Nieuw abonnement!"
-            : activation.pt_order
-              ? "PT betaald!"
-              : "Product verkocht!",
-          activation.pt_order
-            ? `Order ${orderId} (PT-sessie of programma) betaald. €${(amountCents / 100).toFixed(2)} ontvangen.`
-            : `Order ${orderId} geactiveerd (membership ${activation.membership_id}). €${(amountCents / 100).toFixed(2)} ontvangen.`,
+          signup?.title ??
+            (activation.needs_subscription
+              ? "Nieuw abonnement!"
+              : activation.pt_order
+                ? "PT betaald!"
+                : "Product verkocht!"),
+          signup?.message ??
+            (activation.pt_order
+              ? `Order ${orderId} (PT-sessie of programma) betaald. €${(amountCents / 100).toFixed(2)} ontvangen.`
+              : `Order ${orderId} geactiveerd (membership ${activation.membership_id}). €${(amountCents / 100).toFixed(2)} ontvangen.`),
           "tada,moneybag",
           { test: mode === "test" },
         );

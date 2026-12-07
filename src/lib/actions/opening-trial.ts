@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { trialBookingMode } from "@/lib/mollie-mode";
 import { sendNotification } from "@/lib/ntfy";
 import { isTrialNotificationTest } from "@/lib/test-email";
+import { VRIJ_TRAINEN_LABEL, buildSignupNotification, trialSource } from "@/lib/ntfy-signup";
+import { loadSessionSignupContext } from "@/lib/ntfy-signup-context";
 import { formatWeekdayDate, formatTimeRange } from "@/lib/format-date";
 import { parsePhone } from "@/lib/phone-parse";
 import { sendTrialBookingConfirmationEmail } from "@/lib/trial-booking-email";
@@ -74,8 +76,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * (tmc.register_opening_trial_attempt, geen reset bij succes), dan de
  * atomaire RPC tmc.book_opening_trial die periode, een-per-persoon, quotum
  * van 4, capaciteit en de vrij-trainen-regels onder rijlocks afdwingt. Bij
- * succes de bevestigingsmail met annuleerlink en een stafmelding zonder
- * persoonsgegevens; die lopen na de commit en draaien de boeking nooit terug.
+ * succes de bevestigingsmail met annuleerlink en een stafmelding met de
+ * gegevens van de bezoeker; die lopen na de commit en draaien de boeking
+ * nooit terug.
  */
 export async function startOpeningTrialBooking(
   input: StartOpeningTrialBookingInput,
@@ -193,22 +196,47 @@ export async function startOpeningTrialBooking(
     participantId: trialBookingId,
   });
 
-  // Stafmelding zonder persoonsgegevens (het ntfy-topic is openbaar): alleen
-  // dat er een gratis proefles is geboekt, met datum en tijd.
+  // Stafmelding met de gegevens van de bezoeker (src/lib/ntfy-signup.ts).
+  // Dat kan sinds PR #365: het topic is niet anoniem leesbaar en elke post
+  // draagt het access token. Een proefuur vrij trainen heeft alles al in
+  // scope; voor een groepsles komt de lesnaam uit een eigen lookup die nooit
+  // throwt. Faalt die, dan gaat de tekst zonder gegevens de deur uit. Het
+  // geheel blijft fire-and-forget en vertraagt de respons niet.
   const startIso = result.slot_start_at ?? result.session_start_at;
   const endIso = result.slot_end_at ?? result.session_end_at;
   const whenLabel =
     startIso && endIso
       ? `${formatWeekdayDate(new Date(startIso))} · ${formatTimeRange(new Date(startIso), new Date(endIso))}`
       : "";
-  void sendNotification(
-    // COPY: confirm met Marlon
-    result.slot_start_at ? "Gratis proefuur vrij trainen geboekt" : "Gratis proefles geboekt",
-    // COPY: confirm met Marlon
-    `${result.slot_start_at ? "Gratis proefuur vrij trainen" : "Gratis proefles"} geboekt${whenLabel ? `: ${whenLabel}` : ""}. Zie Proeflessen in de admin.`,
-    "ticket,muscle",
-    { test: isTrialNotificationTest(isTest, email) },
-  );
+  const isSlot = Boolean(result.slot_start_at);
+  const lessonLookup: Promise<string | null> = isSlot
+    ? Promise.resolve(VRIJ_TRAINEN_LABEL)
+    : loadSessionSignupContext(admin, input.sessionId).then((session) => session?.lesson ?? null);
+  void lessonLookup.then((lesson) => {
+    const signup =
+      lesson !== null
+        ? buildSignupNotification({
+            // COPY: confirm met Marlon
+            what: isSlot ? "Gratis proefuur vrij trainen" : "Gratis proefles",
+            name,
+            lesson,
+            startAt: startIso,
+            endAt: endIso,
+            phone: phone.e164,
+            email,
+            source: trialSource(null),
+          })
+        : null;
+    return sendNotification(
+      // COPY: confirm met Marlon
+      signup?.title ?? (isSlot ? "Gratis proefuur vrij trainen geboekt" : "Gratis proefles geboekt"),
+      signup?.message ??
+        // COPY: confirm met Marlon
+        `${isSlot ? "Gratis proefuur vrij trainen" : "Gratis proefles"} geboekt${whenLabel ? `: ${whenLabel}` : ""}. Zie Proeflessen in de admin.`,
+      "ticket,muscle",
+      { test: isTrialNotificationTest(isTest, email) },
+    );
+  });
 
   return { ok: true, redirectUrl: `/proefles/boeken/bedankt?trial=${trialBookingId}` };
 }
