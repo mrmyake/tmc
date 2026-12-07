@@ -322,6 +322,12 @@ async function redeemTrialCodeBooking(args: RedeemArgs): Promise<StartTrialBooki
   // topic is niet anoniem leesbaar en elke post draagt het access token.
   // Nooit de code zelf: codes staan nergens leesbaar (spec-proefles-funnel.md),
   // de code staat bij de boeking in de admin.
+  //
+  // Beide takken plannen de melding met after(), niet met een losse promise:
+  // Vercel mag een functie na de respons bevriezen, en dan valt de melding
+  // stil weg. after() houdt de functie in leven tot de callback klaar is en
+  // vertraagt de respons aan de bezoeker niet. sendNotification en de
+  // lookup throwen nooit.
   if (result.slot_start_at && result.slot_end_at) {
     // Proefuur vrij trainen: alles staat al in scope, geen lookup.
     const signup = buildSignupNotification({
@@ -335,17 +341,19 @@ async function redeemTrialCodeBooking(args: RedeemArgs): Promise<StartTrialBooki
       email: args.email,
       source: trialSource(args.campaignSlug),
     });
-    void sendNotification(
-      signup.title,
-      signup.message,
-      "ticket,muscle",
-      { test: isTrialNotificationTest(args.isTest, args.email) },
-    );
+    after(async () => {
+      await sendNotification(
+        signup.title,
+        signup.message,
+        "ticket,muscle",
+        { test: isTrialNotificationTest(args.isTest, args.email) },
+      );
+    });
   } else {
     // Lesnaam en eindtijd komen uit een eigen lookup die nooit throwt; faalt
-    // die, dan gaat de tekst zonder gegevens de deur uit. Het geheel blijft
-    // fire-and-forget en vertraagt de respons niet.
-    void loadSessionSignupContext(admin, args.sessionId).then((session) => {
+    // die, dan gaat de tekst zonder gegevens de deur uit.
+    after(async () => {
+      const session = await loadSessionSignupContext(admin, args.sessionId);
       const signup = session
         ? buildSignupNotification({
             // COPY: confirm met Marlon
@@ -359,7 +367,7 @@ async function redeemTrialCodeBooking(args: RedeemArgs): Promise<StartTrialBooki
             source: trialSource(args.campaignSlug),
           })
         : null;
-      return sendNotification(
+      await sendNotification(
         signup?.title ?? "Proefles geboekt met code!",
         signup?.message ??
           `Proefles-boeking ${trialBookingId} is gratis geboekt met een proefcode. Zie de sessie in het admin-rooster.`,

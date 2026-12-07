@@ -219,17 +219,22 @@ test("confirm_extra_class_booking: alleen confirmed en confirmed_late, already_c
   }
 });
 
-test("haakpunten: een push per pad, naast de trainersmelding en in dezelfde vorm", () => {
+test("haakpunten: een push per pad, in server actions ge-awaited binnen after()", () => {
   const count = (src: string, needle: string) => src.split(needle).length - 1;
 
   const member = readFileSync("src/lib/member/booking-actions.ts", "utf8");
   assert.equal(count(member, "notifyBookingPush("), 1);
-  assert.equal(count(member, "void notifyBookingPush("), 1);
+  // Geen losse promise: Vercel mag die na de respons bevriezen.
+  const awaitedInAfter = /after\(async \(\) => \{\s*await notifyBookingPush\(/;
+  assert.match(member, awaitedInAfter);
+  assert.equal(count(member, "void notifyBookingPush("), 0);
   assert.equal(count(member, "memberBookingPushSource(result)"), 1);
 
   const guest = readFileSync("src/lib/member/guest-pass-actions.ts", "utf8");
   assert.equal(count(guest, "notifyBookingPush("), 1);
-  assert.equal(count(guest, 'void notifyBookingPush({ source: "guest", participantId: result.guest_booking_id })'), 1);
+  assert.match(guest, awaitedInAfter);
+  assert.equal(count(guest, "void notifyBookingPush("), 0);
+  assert.equal(count(guest, 'source: "guest"'), 2, "trainersmelding en boekingspush");
 
   const extra = readFileSync("src/lib/extra-class/confirm.ts", "utf8");
   assert.equal(count(extra, "notifyBookingPush("), 1);
@@ -237,6 +242,14 @@ test("haakpunten: een push per pad, naast de trainersmelding en in dezelfde vorm
   assert.equal(count(extra, "extraClassBookingPushSource(r.result, r.waitlist_confirmed)"), 1);
   // De push staat in de tak van confirmed en confirmed_late, voor de andere uitkomsten.
   assert.ok(extra.indexOf("await notifyBookingPush(") < extra.indexOf('if (r.result === "released")'));
+
+  // De aanmeldmeldingen van de proefles-acties lopen ook via after().
+  for (const file of ["src/lib/actions/trial-booking.ts", "src/lib/actions/opening-trial.ts"]) {
+    const src = readFileSync(file, "utf8");
+    assert.equal(count(src, "void sendNotification("), 0, file);
+    assert.equal(/void [A-Za-z]+\([^)]*\)\.then\(/.test(src), false, `${file}: losse promise-keten`);
+    assert.match(src, /after\(async \(\) => \{[\s\S]*?await sendNotification\(/, file);
+  }
 
   // Geen push bij de wachtlijstpromotie, annuleringen, walk-ins en proeflessen.
   for (const file of [

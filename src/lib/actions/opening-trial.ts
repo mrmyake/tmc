@@ -200,8 +200,11 @@ export async function startOpeningTrialBooking(
   // Dat kan sinds PR #365: het topic is niet anoniem leesbaar en elke post
   // draagt het access token. Een proefuur vrij trainen heeft alles al in
   // scope; voor een groepsles komt de lesnaam uit een eigen lookup die nooit
-  // throwt. Faalt die, dan gaat de tekst zonder gegevens de deur uit. Het
-  // geheel blijft fire-and-forget en vertraagt de respons niet.
+  // throwt. Faalt die, dan gaat de tekst zonder gegevens de deur uit.
+  // Gepland met after(), niet met een losse promise: Vercel mag een functie
+  // na de respons bevriezen, en dan valt de melding stil weg. after() houdt
+  // de functie in leven tot de callback klaar is en vertraagt de respons aan
+  // de bezoeker niet.
   const startIso = result.slot_start_at ?? result.session_start_at;
   const endIso = result.slot_end_at ?? result.session_end_at;
   const whenLabel =
@@ -209,10 +212,10 @@ export async function startOpeningTrialBooking(
       ? `${formatWeekdayDate(new Date(startIso))} · ${formatTimeRange(new Date(startIso), new Date(endIso))}`
       : "";
   const isSlot = Boolean(result.slot_start_at);
-  const lessonLookup: Promise<string | null> = isSlot
-    ? Promise.resolve(VRIJ_TRAINEN_LABEL)
-    : loadSessionSignupContext(admin, input.sessionId).then((session) => session?.lesson ?? null);
-  void lessonLookup.then((lesson) => {
+  after(async () => {
+    const lesson = isSlot
+      ? VRIJ_TRAINEN_LABEL
+      : ((await loadSessionSignupContext(admin, input.sessionId))?.lesson ?? null);
     const signup =
       lesson !== null
         ? buildSignupNotification({
@@ -227,7 +230,7 @@ export async function startOpeningTrialBooking(
             source: trialSource(null),
           })
         : null;
-    return sendNotification(
+    await sendNotification(
       // COPY: confirm met Marlon
       signup?.title ?? (isSlot ? "Gratis proefuur vrij trainen geboekt" : "Gratis proefles geboekt"),
       signup?.message ??

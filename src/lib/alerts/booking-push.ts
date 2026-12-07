@@ -13,10 +13,11 @@ import {
 /**
  * Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"): de
  * wrapper die de pure kern (booking-push-core.ts) aan Supabase en ntfy
- * koppelt. Aangeroepen direct naast notifyTrainerLastMinuteBooking, in
- * dezelfde vorm: void in createBooking en bookGuest, awaited in de
- * bevestiging van een extra les. Throwt nooit en blokkeert niets: een
- * mislukte push draait de boeking niet terug.
+ * koppelt. Aangeroepen direct naast notifyTrainerLastMinuteBooking: in
+ * createBooking en bookGuest gepland met after() uit next/server (de push
+ * begint met databasequeries en een losse promise mag Vercel na de respons
+ * bevriezen), awaited in de bevestiging van een extra les. Throwt nooit en
+ * blokkeert niets: een mislukte push draait de boeking niet terug.
  *
  * Configuratie: NTFY_BOOKINGS_TOPIC en NTFY_ACCESS_TOKEN. Ontbreekt een van
  * de twee, dan doet de wrapper niets (zelfde lijn als het deur-topic).
@@ -146,9 +147,10 @@ function buildDeps(): BookingPushDeps {
 }
 
 /**
- * Fire-and-forget vanuit server actions (`void notifyBookingPush(...)`),
- * awaited vanuit de bevestiging van een extra les. Beide veilig: de functie
- * throwt nooit.
+ * Vanuit server actions binnen after() ge-awaited, zodat de respons niet
+ * wacht en de functie blijft leven tot de push weg is; rechtstreeks awaited
+ * vanuit de bevestiging van een extra les. Beide veilig: de functie throwt
+ * nooit.
  */
 export async function notifyBookingPush(input: BookingPushInput): Promise<void> {
   try {

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emitEvent } from "@/lib/events/emit";
@@ -357,13 +358,19 @@ export async function createBooking(
     });
   }
 
-  // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"): ook
-  // fire-and-forget, voor groepsles en vrij trainen. Alleen hier, na
-  // `ok: true` van de RPC; een herhaling geeft already_booked en komt hier
-  // niet. De helper throwt nooit en doet niets zonder NTFY_BOOKINGS_TOPIC.
+  // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"), voor
+  // groepsles en vrij trainen. Alleen hier, na `ok: true` van de RPC; een
+  // herhaling geeft already_booked en komt hier niet. Gepland met after():
+  // de push begint met databasequeries, en een losse promise mag Vercel na
+  // de respons bevriezen. after() houdt de functie in leven tot de callback
+  // klaar is en vertraagt de respons aan het lid niet. De helper throwt
+  // nooit en doet niets zonder NTFY_BOOKINGS_TOPIC.
   const pushSource = memberBookingPushSource(result);
   if (pushSource && result.booking_id) {
-    void notifyBookingPush({ source: pushSource, participantId: result.booking_id });
+    const pushBookingId = result.booking_id;
+    after(async () => {
+      await notifyBookingPush({ source: pushSource, participantId: pushBookingId });
+    });
   }
 
   return {

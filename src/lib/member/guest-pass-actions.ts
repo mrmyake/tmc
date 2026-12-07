@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
@@ -362,10 +363,15 @@ export async function bookGuest(
       source: "guest",
       participantId: result.guest_booking_id,
     });
-    // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"): ook
-    // fire-and-forget, alleen na `ok: true` van de RPC (een herhaling geeft
-    // already_booked). De helper throwt nooit.
-    void notifyBookingPush({ source: "guest", participantId: result.guest_booking_id });
+    // Boekingspush (spec-last-minute-alerts.md, sectie "Boekingspush"):
+    // alleen na `ok: true` van de RPC (een herhaling geeft already_booked).
+    // Gepland met after(): de push begint met databasequeries, en een losse
+    // promise mag Vercel na de respons bevriezen. after() vertraagt de
+    // respons aan het lid niet. De helper throwt nooit.
+    const pushGuestBookingId = result.guest_booking_id;
+    after(async () => {
+      await notifyBookingPush({ source: "guest", participantId: pushGuestBookingId });
+    });
   }
 
   // 4. Sessie-details puur voor de bevestigingsmail; de gate zat in de RPC.
