@@ -35,6 +35,36 @@ export function outcomeForMollieStatus(status: string): ExtraClassOutcome | null
   }
 }
 
+/**
+ * Moet de webhook stoppen na het spiegelen van refunds en chargebacks?
+ *
+ * Mollie stuurt de webhook van een betaling ook als een refund van status
+ * verandert. De betaling staat dan nog op 'paid', dus zonder deze poort zou
+ * de webhook de uitkomst 'paid' opnieuw toepassen op een boeking die het lid
+ * net op tijd annuleerde, en die boeking laten herleven (bevestigingsmail,
+ * trainersmelding, boekingspush en later aanwezigheid). Zodra er geld
+ * teruggaat of een terugbetaling is aangevraagd, valt er niets meer te
+ * bevestigen: alleen spiegelen.
+ *
+ * tmc.confirm_extra_class_booking heeft dezelfde regel als laatste vangrail
+ * (migratie 20261209120000), ook voor paden die hier niet langskomen.
+ */
+export function shouldStopAfterRefundSync(input: {
+  /** payment.amountRefunded van Mollie, in centen; null of 0 als er niets terug is. */
+  amountRefundedCents: number | null | undefined;
+  /** Of er een rij in tmc.payment_refunds met dit booking_id bestaat. */
+  hasRefundRow: boolean;
+}): boolean {
+  return (input.amountRefundedCents ?? 0) > 0 || input.hasRefundRow;
+}
+
+/** Mollie's bedrag ("15.00") naar centen; null bij een lege of onleesbare waarde. */
+export function centsFromMollieAmount(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const parsed = Math.round(parseFloat(value) * 100);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export type HoldDecision =
   | { action: "confirm" }
   | { action: "release"; outcome: Exclude<ExtraClassOutcome, "paid">; detail: "mollie_status" | "hold_expired" | "orphan" }
