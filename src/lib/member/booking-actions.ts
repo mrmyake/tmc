@@ -16,13 +16,73 @@ import {
 import { bookingTimes } from "./booking-times";
 import { NO_COVERAGE_COPY, WEEKLY_CAP_REACHED_COPY, type ExtraClassOffer } from "./can-book";
 import { processPaymentRefund } from "@/lib/refunds/process";
-import { euroLabel } from "@/lib/extra-class/core";
+import { sendNotification } from "@/lib/ntfy";
+import { isTestEmail } from "@/lib/test-email";
+import { cancelCopy, creditReturnFailedAlert, type CancelOutcome } from "./cancel-copy";
+import { loadCancelTermLabel } from "./cancel-term";
 import { notifyTrainerLastMinuteBooking } from "@/lib/alerts/last-minute-trainer";
 import { notifyBookingPush } from "@/lib/alerts/booking-push";
 import { memberBookingPushSource } from "@/lib/alerts/booking-push-core";
 
 function siteUrl(): string {
   return process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.themovementclub.nl";
+}
+
+/**
+ * bookings.credits_used van een zojuist geannuleerde boeking. Null als de
+ * waarde niet te lezen is; de aanroeper behandelt dat als "geen probleem
+ * vastgesteld" en nooit als een mislukte teruggave.
+ */
+async function readCreditsUsed(bookingId: string): Promise<number | null> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("bookings")
+      .select("credits_used")
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (error || !data) {
+      console.warn("[cancelBooking] credits_used niet gelezen", bookingId, error?.message ?? "geen rij");
+      return null;
+    }
+    const value = (data as { credits_used: number | null }).credits_used;
+    return typeof value === "number" ? value : null;
+  } catch (err) {
+    console.warn("[cancelBooking] credits_used niet gelezen", bookingId, err);
+    return null;
+  }
+}
+
+/**
+ * Stafmelding dat een rit niet is teruggezet. Throwt nooit; faalt de lookup
+ * van het lid, dan gaat de melding met alleen het profiel-id de deur uit.
+ */
+async function notifyCreditReturnFailed(args: {
+  bookingId: string;
+  profileId: string;
+  credits: number;
+}): Promise<void> {
+  let memberName: string | null = null;
+  let test = false;
+  try {
+    const admin = createAdminClient();
+    const { data } = await admin
+      .from("profiles")
+      .select("first_name, last_name, email, is_test")
+      .eq("id", args.profileId)
+      .maybeSingle();
+    const profile = data as
+      | { first_name: string | null; last_name: string | null; email: string | null; is_test: boolean | null }
+      | null;
+    if (profile) {
+      memberName = `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || null;
+      test = profile.is_test === true || isTestEmail(profile.email);
+    }
+  } catch (err) {
+    console.warn("[cancelBooking] lid niet gelezen voor de stafmelding", args.profileId, err);
+  }
+  const alert = creditReturnFailedAlert({ ...args, memberName });
+  await sendNotification(alert.title, alert.message, "warning", { test });
 }
 
 /** Fire-and-forget booking-confirmation email. Never blocks the action. */
@@ -44,7 +104,7 @@ async function sendBookingConfirmationEmail(args: {
       admin
         .from("class_sessions")
         .select(
-          `start_at, end_at,
+          `start_at, end_at, pillar,
            class_type:class_types(name),
            trainer:trainers(display_name)`,
         )
@@ -54,6 +114,9 @@ async function sendBookingConfirmationEmail(args: {
     const profile = profileRes.data;
     const sessionRow = sessionRes.data;
     if (!profile?.email || !sessionRow) return;
+    // Termijnzin uit booking_settings (groepsles in uren, vrij trainen in
+    // minuten); null bij een fout, dan valt de zin weg.
+    const cancelTermLabel = await loadCancelTermLabel(admin, sessionRow.pillar);
 
     type Ref<T> = T | T[] | null;
     const ct = (Array.isArray(sessionRow.class_type)
@@ -82,6 +145,7 @@ async function sendBookingConfirmationEmail(args: {
         trainerName: tr?.display_name ?? "je coach",
         whenLabel,
         siteUrl: siteUrl(),
+        cancelTermLabel,
       }),
     });
   } catch (err) {
@@ -94,8 +158,8 @@ async function sendBookingCancelledEmail(args: {
   profileId: string;
   bookingId: string;
   sessionId: string;
-  withinWindow: boolean;
-  lateMessage: string;
+  /** Variant, verschuiving en bedrag uit cancelOutcome: dezelfde tekst als de app. */
+  outcome: CancelOutcome;
 }): Promise<void> {
   try {
     const admin = createAdminClient();
@@ -138,8 +202,9 @@ async function sendBookingCancelledEmail(args: {
         firstName: profile.first_name ?? "",
         className: ct?.name ?? "Sessie",
         whenLabel,
-        withinWindow: args.withinWindow,
-        lateMessage: args.lateMessage,
+        variant: args.outcome.variant,
+        rescheduled: args.outcome.rescheduled,
+        amountCents: args.outcome.amountCents,
         siteUrl: siteUrl(),
       }),
     });
@@ -516,7 +581,7 @@ export async function cancelBooking(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "Je bent uitgelogd." };
 
-  // Status-check, cancel-venster, status-flip én credit-refund zitten
+  // Status-check, annuleringstermijn, status-flip én credit-refund zitten
   // atomair in de SECURITY DEFINER RPC (audit-fix #3 + #1 deel 2).
   const rpcResult = await supabase.rpc("cancel_class_booking", {
     p_booking_id: bookingId,
@@ -548,7 +613,6 @@ export async function cancelBooking(
     };
   }
 
-  const isVrijTrainen = result.pillar === "vrij_trainen";
   const withinWindow = Boolean(result.within_window);
   const sessionId = result.session_id as string;
 
@@ -561,23 +625,52 @@ export async function cancelBooking(
     return { ok: true, action: "cancelled", message: "De betaling is afgebroken en de plek is weer vrij." };
   }
 
-  // Betaalde extra les binnen het venster: de RPC maakte een refund-intentie,
+  // Betaalde extra les, op tijd geannuleerd: de RPC maakte een refund-intentie,
   // hier wordt die bij Mollie ingediend (zelfde pad als de proefles). Een
   // mislukte indiening draait de annulering niet terug; de intentie blijft
   // staan voor een nieuwe poging.
-  let refundLabel: string | null = null;
-  if (result.paid_extra_class) {
-    if (result.refund_id) {
-      const refund = await processPaymentRefund(result.refund_id);
-      const cents = refund.ok ? refund.amountCents : (result.refund_amount_cents ?? null);
-      refundLabel = cents !== null
-        ? // COPY: confirm met Marlon
-          ` We storten ${euroLabel(cents)} terug.`
-        : null;
-    } else if (result.refund_skipped === "refund_already_active") {
-      // COPY: confirm met Marlon
-      refundLabel = " De terugbetaling loopt al.";
-    }
+  let refundAmountCents: number | null = null;
+  if (result.paid_extra_class && result.refund_id) {
+    const refund = await processPaymentRefund(result.refund_id);
+    refundAmountCents = refund.ok ? refund.amountCents : (result.refund_amount_cents ?? null);
+  }
+
+  // De RPC geeft credits_used niet terug. Zonder dat getal is "abonnement"
+  // niet te onderscheiden van "rittenkaart waarvan het terugzetten mislukte"
+  // (beide geven credits_refunded false). De RPC zet credits_used op 0 als de
+  // rit terug is; staat hij hier nog boven nul bij een annulering op tijd, dan
+  // is het terugzetten mislukt. Alleen lezen, in een eigen try/catch.
+  let creditsUsedAfter: number | null = null;
+  if (withinWindow && !result.paid_extra_class && !result.credits_refunded) {
+    creditsUsedAfter = await readCreditsUsed(bookingId);
+  }
+
+  // Een bron voor de app-melding en de mail (src/lib/member/cancel-copy.ts).
+  const { outcome, message } = cancelCopy({
+    pillar: result.pillar,
+    within_window: withinWindow,
+    free_after_reschedule: result.free_after_reschedule,
+    credits_refunded: result.credits_refunded,
+    paid_extra_class: result.paid_extra_class,
+    refund_skipped: result.refund_skipped,
+    refundAmountCents,
+    creditsUsedAfter,
+  });
+
+  if (outcome.creditReturnFailed) {
+    // Het lid annuleerde op tijd maar de rit staat niet terug op de
+    // rittenkaart. Loggen en staf melden, zodat iemand hem handmatig terugzet.
+    // Gepland met after(): de melding begint met een query en een losse
+    // promise mag Vercel na de respons bevriezen.
+    const credits = creditsUsedAfter ?? 0;
+    console.error("[cancelBooking] rit niet teruggezet na annulering op tijd", {
+      bookingId,
+      profileId: user.id,
+      credits,
+    });
+    after(async () => {
+      await notifyCreditReturnFailed({ bookingId, profileId: user.id, credits });
+    });
   }
 
   await emitEvent({
@@ -602,28 +695,14 @@ export async function cancelBooking(
   revalidatePath("/app");
   revalidatePath("/app/boekingen");
 
-  // De vrij-trainen-termijn is instelbaar en rekent vanaf het eigen slot
-  // (spec-vrij-trainen-slots.md), dus geen vast aantal minuten in de tekst.
-  const lateMessage = result.paid_extra_class
-    ? // COPY: confirm met Marlon
-      "Je boeking is geannuleerd. Omdat je binnen het annuleringsvenster annuleerde, storten we het bedrag van de extra les niet terug."
-    : isVrijTrainen
-      ? // COPY: confirm met Marlon
-        "Je boeking is geannuleerd. Deze sessie telt mee, omdat je vlak voor de start van je tijdslot annuleerde."
-      : "Je boeking is geannuleerd. Omdat je binnen het cancel-venster zit telt deze sessie mee.";
-
-  // Fire-and-forget confirmation mail. Catch inside helper.
+  // Fire-and-forget confirmation mail. Catch inside helper. Zelfde variant
+  // als de melding hieronder, dus mail en app zeggen hetzelfde.
   void sendBookingCancelledEmail({
     profileId: user.id,
     bookingId,
     sessionId,
-    withinWindow,
-    lateMessage,
+    outcome,
   });
 
-  return {
-    ok: true,
-    action: "cancelled",
-    message: withinWindow ? `Je boeking is geannuleerd.${refundLabel ?? ""}` : lateMessage,
-  };
+  return { ok: true, action: "cancelled", message };
 }

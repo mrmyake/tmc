@@ -11,6 +11,12 @@ export interface BookingConfirmationProps {
   siteUrl: string;
   /** Bijgekochte extra les: "Betaald als extra les: 15,00 euro" (spec-weekcap-extra-les.md). */
   paidLabel?: string | null;
+  /**
+   * De zin over de annuleringstermijn, uit tmc.booking_settings via
+   * cancelTermSentence (src/lib/member/cancel-copy.ts). Zonder waarde valt de
+   * zin weg: dat is zo bij een PT-boeking, waar annuleren via de trainer loopt.
+   */
+  cancelTermLabel?: string | null;
 }
 
 export default function BookingConfirmation({
@@ -21,6 +27,7 @@ export default function BookingConfirmation({
   locationLabel = "Industrieweg 14P, Loosdrecht",
   siteUrl,
   paidLabel = null,
+  cancelTermLabel = null,
 }: BookingConfirmationProps) {
   return (
     <EmailLayout preview={`Je sessie staat: ${className} · ${whenLabel}`}>
@@ -67,8 +74,9 @@ export default function BookingConfirmation({
           margin: "0 0 28px 0",
         }}
       >
-        Kom tien minuten voor de start binnen, kleed je om en ademt even.
-        Annuleren kan tot zes uur van tevoren via de app.
+        {/* COPY: confirm met Marlon */}
+        Kom tien minuten voor de start binnen, kleed je om en adem even.
+        {cancelTermLabel ? ` ${cancelTermLabel}` : ""}
       </Text>
 
       <Button
@@ -84,7 +92,8 @@ export default function BookingConfirmation({
           textDecoration: "none",
         }}
       >
-        Open je rooster
+        {/* COPY: confirm met Marlon */}
+        Bekijk je boekingen
       </Button>
 
       <Text
