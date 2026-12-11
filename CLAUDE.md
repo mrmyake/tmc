@@ -562,7 +562,7 @@ Top-nav (`Navbar.tsx`) is gesplitst in twee visuele clusters, zelfde styling, al
 
 "Home" staat niet meer in de top-nav (was een functieloos duplicaat van het logo) en "Contact" is verplaatst naar footer-only. Beide pagina's (`/`, `/contact`) bestaan gewoon en zijn bereikbaar via het logo resp. de footer. De footer (`Footer.tsx`) gebruikt een aparte, volledige lijst `FOOTER_NAV_LINKS` (Home + de content-cluster-items + Contact).
 
-`/12-weken-programma` (eigen microsite, geen standaard Navbar/Footer) heeft een terugroute naar `/aanbod` in `ProgrammaTopbar.tsx` — dat is het enige binnenkom-punt (item in de Aanbod-dropdown), er is geen losse sectie op `/aanbod` zelf.
+`/12-weken-programma` (eigen microsite, geen standaard Navbar/Footer) heeft een terugroute naar `/aanbod` in `ProgrammaTopbar.tsx`: de Aanbod-dropdown is het enige binnenkomstpunt via de site, er is geen losse sectie op `/aanbod` zelf. Die terugroute verdwijnt zodra de URL advertentie- of campagneparameters bevat (`hasAttribution`, PR #370): advertentieverkeer komt niet uit `/aanbod` en voor die bezoekers is de link een uitgang. Onder `sm` toont de link alleen het pijltje (tikvlak 44 bij 44 px). Het logo en alle intakelinks dragen de parameters mee via `withAttribution`. Op mobiel staat er na het eerste scherm een vaste intakeknop (`ProgrammaStickyCta`) die wijkt voor de cookiebanner (`data-cookie-banner` op `<html>`).
 
 ### Lid-app, trainer-app, admin
 
