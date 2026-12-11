@@ -3,6 +3,7 @@ import { getCatalogue } from "@/lib/catalogue";
 import { resolveAttribution } from "@/lib/attribution/params";
 import { getSiteImages } from "../../../sanity/lib/fetch";
 import { TwaalfWekenProgrammaContent } from "./TwaalfWekenProgrammaContent";
+import { ProgrammaTopbar } from "./_components/ProgrammaTopbar";
 
 // Noodgreep, alleen gebruikt als de catalogus-fetch faalt. Moet gelijk
 // blijven aan de live catalogus, maar is bewust niet de bron van waarheid.
@@ -37,17 +38,21 @@ export default async function TwaalfWekenProgrammaPage(props: {
   ]);
 
   return (
-    <TwaalfWekenProgrammaContent
-      attribution={attribution}
-      marlonImage={images.overMarlon}
-      studioPriceCents={
-        catalogue.get("program_studio_12w")?.price_cents ??
-        FALLBACK_STUDIO_CENTS
-      }
-      onlinePriceCents={
-        catalogue.get("program_online_12w")?.price_cents ??
-        FALLBACK_ONLINE_CENTS
-      }
-    />
+    <>
+      <ProgrammaTopbar attribution={attribution} />
+      <TwaalfWekenProgrammaContent
+        attribution={attribution}
+        marlonImage={images.overMarlon}
+        marlonSectionImage={images.offeringMobility}
+        studioPriceCents={
+          catalogue.get("program_studio_12w")?.price_cents ??
+          FALLBACK_STUDIO_CENTS
+        }
+        onlinePriceCents={
+          catalogue.get("program_online_12w")?.price_cents ??
+          FALLBACK_ONLINE_CENTS
+        }
+      />
+    </>
   );
 }

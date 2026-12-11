@@ -9,7 +9,9 @@ import { SITE } from "@/lib/constants";
  */
 export function ProgrammaFooter() {
   return (
-    <footer className="border-t border-bg-subtle bg-bg py-12 md:py-14">
+    // Op mobiel extra ruimte onderaan (en de safe-area), zodat de disclaimer
+    // nooit onder de vaste intakebalk (ProgrammaStickyCta) komt te liggen.
+    <footer className="border-t border-bg-subtle bg-bg pt-12 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:py-14">
       <Container className="flex flex-col md:flex-row md:items-start md:justify-between gap-8">
         <div>
           {/* COPY: confirm met Marlon */}

@@ -10,6 +10,11 @@ import { urlFor } from "../../../sanity/lib/client";
 import type { SanityImage } from "../../../sanity/lib/fetch";
 import { ProgrammaEyebrow } from "./_components/ProgrammaEyebrow";
 import { ProgrammaReviews } from "./_components/ProgrammaReviews";
+import { ProgrammaIntakeButton } from "./_components/ProgrammaIntakeButton";
+import {
+  HERO_CTA_ID,
+  ProgrammaStickyCta,
+} from "./_components/ProgrammaStickyCta";
 import {
   ProgrammaFaqAccordion,
   type ProgrammaFaqItem,
@@ -130,7 +135,10 @@ interface TwaalfWekenProgrammaContentProps {
   onlinePriceCents: number;
   /** Campagneparameters uit de URL; gaan mee in alle links naar de intake. */
   attribution: AttributionParams;
+  /** Solo-portret van Marlon, voor het eerste scherm. */
   marlonImage?: SanityImage;
+  /** Foto voor de Marlon-sectie (offeringMobility); zonder deze valt de sectie terug op het solo-portret. */
+  marlonSectionImage?: SanityImage;
 }
 
 export function TwaalfWekenProgrammaContent({
@@ -138,40 +146,76 @@ export function TwaalfWekenProgrammaContent({
   onlinePriceCents,
   attribution,
   marlonImage,
+  marlonSectionImage,
 }: TwaalfWekenProgrammaContentProps) {
   const intakeHref = withAttribution("/12-weken-programma/intake", attribution);
+  const sectionImage = marlonSectionImage ?? marlonImage;
   return (
     <>
       {/* Hero. Losse h1 (niet SectionHeading, die rendert altijd h2) zodat
           dit de enige h1 op de pagina is, zie /prijzen voor hetzelfde
           patroon. Top-padding houdt rekening met de absoluut gepositioneerde
-          ProgrammaTopbar erboven. */}
-      <Section className="pt-32 pb-16 md:pt-[150px] md:pb-24">
+          ProgrammaTopbar erboven.
+
+          Eén grid, twee indelingen. Mobiel is de volgorde van de DOM: kop,
+          portret, primaire knop, leadtekst, tweede knop, kengetallen, zodat
+          portret en knop in het eerste scherm staan. Vanaf md plaatsen de
+          col/row-klassen dezelfde elementen in twee kolommen: tekst links
+          (kop, lead, beide knoppen naast elkaar, kengetallen), portret rechts.
+          Bewust zonder ScrollReveal: het portret is de LCP-afbeelding en mag
+          niet onzichtbaar wachten op hydratie. */}
+      <Section className="pt-24 pb-16 md:pt-[150px] md:pb-24">
         <Container>
-          <ScrollReveal>
-            {/* COPY: confirm met Marlon */}
-            <ProgrammaEyebrow>Het 12 weken programma</ProgrammaEyebrow>
-            {/* COPY: confirm met Marlon */}
-            <h1 className="font-[family-name:var(--font-playfair)] font-normal text-text mt-7 text-[2.75rem] leading-[1.05] tracking-[-0.01em] max-w-[15ch] md:text-6xl lg:text-7xl">
-              Eerst meten.
-              <br />
-              Dan pas{" "}
-              <em className="not-italic text-accent font-normal">
-                trainen.
-              </em>
-            </h1>
-            {/* COPY: confirm met Marlon */}
-            <p className="text-text-muted text-lg mt-7 max-w-[52ch]">
-              Twaalf weken 1-op-1 met Marlon. Krachttraining en voeding op
-              maat, met intensieve dagelijkse begeleiding. We brengen eerst
-              alles in kaart, van huidplooimeting tot hormonaal profiel.
-            </p>
-            <div className="flex flex-wrap items-center gap-4 mt-10">
+          <div
+            className={`grid grid-cols-1 lg:gap-x-4 ${
+              marlonImage?.asset
+                ? "lg:grid-cols-[auto_auto_1fr_minmax(0,24rem)]"
+                : "lg:grid-cols-[auto_auto_1fr]"
+            }`}
+          >
+            <div className="lg:col-span-3 lg:col-start-1 lg:row-start-1">
               {/* COPY: confirm met Marlon */}
-              <Button
+              <ProgrammaEyebrow>Het 12 weken programma</ProgrammaEyebrow>
+              {/* COPY: confirm met Marlon */}
+              <h1 className="font-[family-name:var(--font-playfair)] font-normal text-text mt-5 text-[2.75rem] leading-[1.05] tracking-[-0.01em] max-w-[15ch] md:mt-7 md:text-6xl lg:text-7xl">
+                Eerst meten.
+                <br />
+                Dan pas{" "}
+                <em className="not-italic text-accent font-normal">
+                  trainen.
+                </em>
+              </h1>
+            </div>
+
+            {marlonImage?.asset ? (
+              <div className="relative mt-6 aspect-[4/3] overflow-hidden border border-bg-subtle lg:col-start-4 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:ml-10 md:aspect-[16/10] lg:aspect-[4/5] lg:self-center">
+                <Image
+                  src={urlFor(marlonImage).width(900).url()}
+                  alt="Marlon, hoofdtrainer van The Movement Club"
+                  fill
+                  preload
+                  sizes="(max-width: 767px) calc(100vw - 3rem), 384px"
+                  className="object-cover object-[50%_6%] lg:object-[50%_20%]"
+                />
+                <span
+                  aria-hidden
+                  className="absolute inset-3 border border-accent/25"
+                />
+              </div>
+            ) : null}
+
+            {/* Rond de knop, niet op de knop: Button geeft geen ref door, en
+                de vaste balk (ProgrammaStickyCta) observeert dit element. */}
+            <div
+              id={HERO_CTA_ID}
+              className="mt-6 lg:col-start-1 lg:row-start-3 md:mt-10"
+            >
+              {/* COPY: confirm met Marlon */}
+              <ProgrammaIntakeButton
                 href={intakeHref}
-                variant="primary"
-                className="group"
+                label="Plan je gratis intake"
+                position="eerste scherm"
+                className="group w-full md:w-auto"
               >
                 Plan je gratis intake
                 <span
@@ -180,13 +224,28 @@ export function TwaalfWekenProgrammaContent({
                 >
                   →
                 </span>
-              </Button>
+              </ProgrammaIntakeButton>
+            </div>
+
+            {/* COPY: confirm met Marlon */}
+            <p className="text-text-muted text-lg mt-8 max-w-[52ch] lg:col-span-3 lg:col-start-1 lg:row-start-2 md:mt-7">
+              Twaalf weken 1-op-1 met Marlon. Krachttraining en voeding op
+              maat, met intensieve dagelijkse begeleiding. We brengen eerst
+              alles in kaart, van huidplooimeting tot hormonaal profiel.
+            </p>
+
+            <div className="mt-4 lg:col-start-2 lg:row-start-3 md:mt-10">
               {/* COPY: confirm met Marlon */}
-              <Button href="#aanpak" variant="secondary">
+              <Button
+                href="#aanpak"
+                variant="secondary"
+                className="w-full md:w-auto"
+              >
                 Bekijk de aanpak
               </Button>
             </div>
-            <div className="flex flex-wrap gap-10 md:gap-12 mt-16 pt-7 border-t border-bg-subtle">
+
+            <div className="flex flex-wrap gap-10 md:gap-12 mt-12 pt-7 border-t border-bg-subtle lg:col-span-3 lg:col-start-1 lg:row-start-4 md:mt-16">
               {/* COPY: confirm met Marlon */}
               <div className="flex flex-col gap-1.5">
                 <span className="font-[family-name:var(--font-playfair)] text-2xl md:text-3xl text-text">
@@ -213,7 +272,7 @@ export function TwaalfWekenProgrammaContent({
                 </span>
               </div>
             </div>
-          </ScrollReveal>
+          </div>
         </Container>
       </Section>
 
@@ -334,17 +393,25 @@ export function TwaalfWekenProgrammaContent({
       <Section bg="elevated">
         <Container>
           <div
-            className={`grid grid-cols-1 gap-9 md:gap-14 items-center ${marlonImage?.asset ? "md:grid-cols-[0.85fr_1.15fr]" : ""}`}
+            className={`grid grid-cols-1 gap-9 md:gap-14 items-center ${sectionImage?.asset ? "md:grid-cols-[0.85fr_1.15fr]" : ""}`}
           >
             <ScrollReveal>
-              {marlonImage?.asset ? (
-                <div className="relative aspect-[16/11] md:aspect-[4/5] border border-bg-subtle overflow-hidden">
+              {sectionImage?.asset ? (
+                // 4:5 ook op mobiel: de foto is zelf 4:5, dus er valt niets
+                // af. De oude 16:11 sneed een staande foto midden door het
+                // gezicht. object-position houdt Marlon (rechtsboven) in beeld
+                // als de verhouding ooit afwijkt.
+                <div className="relative aspect-[4/5] border border-bg-subtle overflow-hidden">
                   <Image
-                    src={urlFor(marlonImage).width(900).height(1125).url()}
-                    alt="Marlon, hoofdtrainer van The Movement Club"
+                    src={urlFor(sectionImage).width(900).height(1125).url()}
+                    alt={
+                      marlonSectionImage?.asset
+                        ? "Marlon begeleidt een klant bij een mobiliteitsoefening in de studio"
+                        : "Marlon, hoofdtrainer van The Movement Club"
+                    }
                     fill
-                    sizes="(max-width: 768px) 100vw, 40vw"
-                    className="object-cover"
+                    sizes="(max-width: 767px) calc(100vw - 3rem), 40vw"
+                    className={`object-cover ${marlonSectionImage?.asset ? "object-[68%_15%]" : "object-[50%_15%]"}`}
                   />
                   <span
                     aria-hidden
@@ -429,13 +496,15 @@ export function TwaalfWekenProgrammaContent({
                     </li>
                   ))}
                 </ul>
-                <Button
+                <ProgrammaIntakeButton
                   href={intakeHref}
+                  label="Plan je intake"
+                  position="prijsblok studio"
                   variant="primary"
                   className="w-full justify-center"
                 >
                   Plan je intake
-                </Button>
+                </ProgrammaIntakeButton>
               </div>
             </ScrollReveal>
 
@@ -471,13 +540,15 @@ export function TwaalfWekenProgrammaContent({
                     </li>
                   ))}
                 </ul>
-                <Button
+                <ProgrammaIntakeButton
                   href={intakeHref}
+                  label="Plan je intake"
+                  position="prijsblok online"
                   variant="secondary-light"
                   className="w-full"
                 >
                   Plan je intake
-                </Button>
+                </ProgrammaIntakeButton>
               </div>
             </ScrollReveal>
           </div>
@@ -525,8 +596,10 @@ export function TwaalfWekenProgrammaContent({
             </p>
             <div className="flex flex-wrap justify-center gap-4 mt-10">
               {/* COPY: confirm met Marlon */}
-              <Button
+              <ProgrammaIntakeButton
                 href={intakeHref}
+                label="Plan je gratis intake"
+                position="afsluiting"
                 variant="primary"
                 className="group"
               >
@@ -537,15 +610,24 @@ export function TwaalfWekenProgrammaContent({
                 >
                   →
                 </span>
-              </Button>
+              </ProgrammaIntakeButton>
               {/* COPY: confirm met Marlon */}
-              <Button href={intakeHref} variant="secondary">
+              {/* Eigen label: dit is een andere knoptekst naar dezelfde intake
+                  en moet in cta_click los te zien zijn van de intakeknop. */}
+              <ProgrammaIntakeButton
+                href={intakeHref}
+                label="Liever gebeld worden"
+                position="afsluiting"
+                variant="secondary"
+              >
                 Liever gebeld worden
-              </Button>
+              </ProgrammaIntakeButton>
             </div>
           </ScrollReveal>
         </Container>
       </Section>
+
+      <ProgrammaStickyCta href={intakeHref} />
     </>
   );
 }
