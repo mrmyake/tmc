@@ -1,12 +1,12 @@
-import { ProgrammaTopbar } from "./_components/ProgrammaTopbar";
 import { ProgrammaFooter } from "./_components/ProgrammaFooter";
 import { ProgrammaCookieConsent } from "./_components/ProgrammaCookieConsent";
 
 /**
  * Gedeelde eigen chrome voor /12-weken-programma én /12-weken-programma/intake:
- * de mockup's topbar (transparant over de donkere hero) en footer (merk,
- * adres, disclaimer). SiteShell sluit beide routes uit van de standaard
- * Navbar/Footer/InfoOptInBanner (zie
+ * de mockup's footer (merk, adres, disclaimer). De topbar (transparant over de
+ * donkere hero) renderen de pagina's zelf, omdat hij de campagneparameters uit
+ * hun searchParams nodig heeft (zie ProgrammaTopbar). SiteShell sluit beide
+ * routes uit van de standaard Navbar/Footer/InfoOptInBanner (zie
  * src/components/layout/SiteShell.tsx), dus deze layout is de enige chrome
  * die deze twee pagina's krijgen.
  *
@@ -26,7 +26,6 @@ export default function ProgrammaLayout({
 }) {
   return (
     <div className="relative">
-      <ProgrammaTopbar />
       {children}
       <ProgrammaFooter />
       <ProgrammaCookieConsent />

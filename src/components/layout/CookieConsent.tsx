@@ -52,6 +52,17 @@ export function CookieConsent() {
     return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, reopen);
   }, []);
 
+  // Zolang de banner zichtbaar is staat er een attribuut op <html>, zodat
+  // andere vaste elementen (de vaste intakebalk op /12-weken-programma) hem
+  // niet overlappen. Het verdwijnt bij sluiten en bij unmount. Geen invloed op
+  // de toestemmingslogica of het uiterlijk.
+  useEffect(() => {
+    if (!visible) return;
+    const root = document.documentElement;
+    root.setAttribute("data-cookie-banner", "open");
+    return () => root.removeAttribute("data-cookie-banner");
+  }, [visible]);
+
   const save = (choice: { analytics: boolean; ads: boolean }) => {
     setConsent({
       analytics: choice.analytics ? "granted" : "denied",

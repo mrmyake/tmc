@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { resolveAttribution } from "@/lib/attribution/params";
 import { ProgrammaIntakeContent } from "./ProgrammaIntakeContent";
+import { ProgrammaTopbar } from "../_components/ProgrammaTopbar";
 
 // COPY: confirm met Marlon
 export const metadata: Metadata = {
@@ -24,5 +25,10 @@ export default async function ProgrammaIntakePage(props: {
 }) {
   const sp = await props.searchParams;
   const attribution = resolveAttribution(sp, "/12-weken-programma/intake");
-  return <ProgrammaIntakeContent attribution={attribution} />;
+  return (
+    <>
+      <ProgrammaTopbar attribution={attribution} showCta={false} />
+      <ProgrammaIntakeContent attribution={attribution} />
+    </>
+  );
 }
