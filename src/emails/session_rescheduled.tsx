@@ -14,7 +14,7 @@ export interface SessionRescheduledProps {
 /**
  * Starttijd van een groepsles eenmalig verschoven door de studio
  * (spec-session-overrides.md). De boeking blijft staan; het lid mag tot de
- * nieuwe starttijd kosteloos annuleren, ook binnen het normale venster.
+ * nieuwe starttijd kosteloos annuleren, ook als de gewone annuleringstermijn voorbij is.
  */
 export default function SessionRescheduled({
   firstName,
@@ -72,7 +72,7 @@ export default function SessionRescheduled({
       <Text style={{ color: emailTokens.STONE_100, margin: "0 0 20px 0" }}>
         {/* COPY: confirm met Marlon */}
         Past de nieuwe tijd niet? Tot de nieuwe starttijd annuleer je kosteloos,
-        ook als je al binnen het gewone annuleringsvenster zit. Je rit of plek
+        ook als de gewone annuleringstermijn al voorbij is. Je rit of plek
         in je abonnement krijg je dan terug.
       </Text>
 

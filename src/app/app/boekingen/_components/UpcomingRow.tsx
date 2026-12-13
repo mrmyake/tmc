@@ -77,7 +77,8 @@ export function UpcomingRow({ row }: UpcomingRowProps) {
     const note = isPendingPayment
       ? null
       : !row.freeCancel && isLateCancel(start.getTime(), row.cancelWindowMinutes)
-        ? "Je annuleert binnen het cancel-venster. Deze sessie telt mee. Weet je het zeker?"
+        ? // COPY: confirm met Marlon
+          "De annuleringstermijn is voorbij. Deze sessie telt mee. Weet je het zeker?"
         : null;
     if (note && !window.confirm(note)) return;
     startTransition(async () => {

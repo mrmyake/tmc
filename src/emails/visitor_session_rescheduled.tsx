@@ -98,7 +98,7 @@ export default function VisitorSessionRescheduled(props: VisitorSessionReschedul
             <>
               {/* COPY: confirm met Marlon */}
               Past de nieuwe tijd niet? Tot de nieuwe starttijd annuleer je
-              kosteloos, ook als je al binnen het gewone annuleringsvenster zit.
+              kosteloos, ook als de gewone annuleringstermijn al voorbij is.
               Je krijgt dan het volledige bedrag terug.
             </>
           ) : (

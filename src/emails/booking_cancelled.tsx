@@ -1,13 +1,21 @@
 import { Button, Heading, Text } from "@react-email/components";
 import * as React from "react";
 import { EmailLayout, emailTokens } from "./_layout";
+import { cancelMessage, type CancelVariant } from "@/lib/member/cancel-copy";
 
 export interface BookingCancelledProps {
   firstName: string;
   className: string;
   whenLabel: string;
-  withinWindow: boolean;
-  lateMessage: string;
+  /**
+   * Wat deze annulering voor het lid betekent (src/lib/member/cancel-copy.ts).
+   * Dezelfde variant en dezelfde tekst als de melding in de app.
+   */
+  variant: CancelVariant;
+  /** De les was verschoven en daardoor kosteloos te annuleren. */
+  rescheduled?: boolean;
+  /** Alleen bij extra_refund: het bedrag dat teruggaat, in centen. */
+  amountCents?: number | null;
   siteUrl: string;
 }
 
@@ -15,10 +23,12 @@ export default function BookingCancelled({
   firstName,
   className,
   whenLabel,
-  withinWindow,
-  lateMessage,
+  variant,
+  rescheduled = false,
+  amountCents = null,
   siteUrl,
 }: BookingCancelledProps) {
+  const message = cancelMessage({ variant, rescheduled, amountCents, creditReturnFailed: false });
   return (
     <EmailLayout preview={`Geannuleerd: ${className} · ${whenLabel}`}>
       <Text
@@ -51,28 +61,15 @@ export default function BookingCancelled({
         {className}, {whenLabel}.
       </Text>
 
-      {withinWindow ? (
-        <Text
-          style={{
-            color: emailTokens.STONE_500,
-            fontSize: 13,
-            margin: "0 0 28px 0",
-          }}
-        >
-          Geannuleerd binnen het cancel-venster. Je credit staat weer op je
-          account en je bent vrij om iets anders te boeken.
-        </Text>
-      ) : (
-        <Text
-          style={{
-            color: emailTokens.STONE_500,
-            fontSize: 13,
-            margin: "0 0 28px 0",
-          }}
-        >
-          {lateMessage}
-        </Text>
-      )}
+      <Text
+        style={{
+          color: emailTokens.STONE_500,
+          fontSize: 13,
+          margin: "0 0 28px 0",
+        }}
+      >
+        {message}
+      </Text>
 
       <Button
         href={`${siteUrl}/app/rooster`}
@@ -87,7 +84,8 @@ export default function BookingCancelled({
           textDecoration: "none",
         }}
       >
-        Boek iets anders
+        {/* COPY: confirm met Marlon */}
+        Open je rooster
       </Button>
     </EmailLayout>
   );

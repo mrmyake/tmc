@@ -699,7 +699,8 @@ export function BookingSheet({
                   )}
                   {lateCancel && (
                     <p className="text-xs text-[color:var(--danger)] leading-relaxed">
-                      Je zit binnen het cancel-venster. Annuleren kan, maar de
+                      {/* COPY: confirm met Marlon */}
+                      De annuleringstermijn is voorbij. Annuleren kan, maar de
                       sessie telt wel mee.
                     </p>
                   )}

@@ -10,6 +10,7 @@ import { extraClassBookingPushSource } from "@/lib/alerts/booking-push-core";
 import BookingConfirmation from "@/emails/booking_confirmation";
 import { formatRelativeWhen, formatTimeRange } from "@/lib/format-date";
 import { bookingTimes } from "@/lib/member/booking-times";
+import { loadCancelTermLabel } from "@/lib/member/cancel-term";
 import { siteUrl } from "@/lib/site-url";
 import { euroLabel, type ExtraClassOutcome } from "./core";
 
@@ -201,7 +202,7 @@ async function sendExtraClassConfirmationEmail(
       admin
         .from("class_sessions")
         .select(
-          `start_at, end_at,
+          `start_at, end_at, pillar,
            class_type:class_types(name),
            trainer:trainers(display_name)`,
         )
@@ -213,11 +214,14 @@ async function sendExtraClassConfirmationEmail(
       | {
           start_at: string;
           end_at: string;
+          pillar: string | null;
           class_type: { name: string | null } | { name: string | null }[] | null;
           trainer: { display_name: string | null } | { display_name: string | null }[] | null;
         }
       | null;
     if (!profile?.email || !sessionRow) return;
+    // Termijnzin uit booking_settings; null bij een fout, dan valt de zin weg.
+    const cancelTermLabel = await loadCancelTermLabel(admin, sessionRow.pillar);
     const ct = Array.isArray(sessionRow.class_type) ? sessionRow.class_type[0] : sessionRow.class_type;
     const tr = Array.isArray(sessionRow.trainer) ? sessionRow.trainer[0] : sessionRow.trainer;
     const times = bookingTimes(
@@ -237,6 +241,7 @@ async function sendExtraClassConfirmationEmail(
         trainerName: tr?.display_name ?? "je coach",
         whenLabel,
         siteUrl: siteUrl(),
+        cancelTermLabel,
         paidLabel:
           args.amountCents !== null
             ? // COPY: confirm met Marlon

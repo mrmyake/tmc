@@ -2,7 +2,8 @@
 # DB-tests voor het bijkopen van een extra les (spec-weekcap-extra-les.md,
 # PR B): tmc.extra_class_price, het betaalde pad van booking_gate via
 # book_class_session en start_extra_class_booking, confirm_extra_class_booking
-# (betaald, mislukt, verlopen, te laat met en zonder plek), de refund-
+# (betaald, mislukt, verlopen, te laat met en zonder plek, en geen herleving
+# na een annulering of terugbetaling: migratie 20261209120000), de refund-
 # intenties van cancel_class_booking en cancel_class_session_core, de
 # omzetview en de rechten. Alleen tegen een LOKALE database (supabase db
 # start in de worktree), nooit tegen productie.
@@ -213,6 +214,10 @@ select pg_temp.check_('6 request_booking_refund maakt een intentie met booking_i
   (select (j ->> 'ok')::boolean and (j ->> 'amount_cents')::int = 1500 from t6r)
   and exists (select 1 from tmc.payment_refunds r join tmc.payments p on p.id = r.payment_id where p.mollie_payment_id = 'tr_d' and r.booking_id = (select b from t6) and r.status = 'requested'));
 select pg_temp.check_('6 tweede intentie: nothing_left (het hele bedrag is al geclaimd)', (tmc.request_booking_refund((select b from t6), 'test', 'system', null) ->> 'skipped') = 'nothing_left');
+-- Zodra de terugbetaling is aangevraagd, is een volgende 'paid' een refund-update van Mollie: negeren, ook bij een reden payment_.
+select pg_temp.check_('6 paid na de refund-intentie (reden payment_canceled): ignored, geen tweede refund_needed',
+  (select (j ->> 'ok')::boolean and (j ->> 'result', j ->> 'status') = ('ignored', 'cancelled') from pg_temp.confirmj((select b from t6), 'tr_d', 'paid') j)
+  and pg_temp.status_of((select b from t6)) = 'cancelled:payment_canceled');
 
 -- 7. Annuleren binnen het venster: refund-intentie; buiten het venster: geen.
 select pg_temp.paid_row(pg_temp.booked_of(1, 'd6000000-0000-4000-8000-000000000003'), 'tr_a', 1);
@@ -222,6 +227,21 @@ select pg_temp.check_('7 binnen venster: refund_id en 1500',
 select pg_temp.check_('7 refund-intentie staat met booking_id', exists (select 1 from tmc.payment_refunds r join tmc.payments p on p.id = r.payment_id where p.mollie_payment_id = 'tr_a' and r.status = 'requested' and r.booking_id is not null));
 select pg_temp.check_('7 Y2 is weer vrij voor lid 1 (weektegoed telt de extra les niet)', pg_temp.startj(1, 'd6000000-0000-4000-8000-000000000003') ->> 'ok' = 'true');
 select pg_temp.check_('7 opruimen pending Y2', (pg_temp.cancelj(1, 'd6000000-0000-4000-8000-000000000003') ->> 'ok')::boolean);
+-- De herleef-bug: op tijd geannuleerd, daarna stuurt Mollie de betaling opnieuw als 'paid' (refund verwerkt).
+-- Er is plek en het lid valt binnen de regels, dus de oude functie gaf hier confirmed_late.
+create temp table t7 as select id as b, cancelled_at from tmc.bookings where drop_in_payment_id = 'tr_a';
+select pg_temp.check_('7 op tijd geannuleerd, daarna paid: ignored met status cancelled',
+  (select (j ->> 'ok')::boolean and (j ->> 'result', j ->> 'status') = ('ignored', 'cancelled') from pg_temp.confirmj((select b from t7), 'tr_a', 'paid') j));
+select pg_temp.check_('7 de boeking blijft cancelled:within_window, zonder mutatie',
+  exists (select 1 from tmc.bookings k join t7 on t7.b = k.id where k.status = 'cancelled' and k.cancellation_reason = 'within_window' and k.cancelled_at = t7.cancelled_at));
+select pg_temp.check_('7 lid 1 heeft geen actieve rij op Y2', pg_temp.booked_of(1, 'd6000000-0000-4000-8000-000000000003') is null and pg_temp.pending_of(1, 'd6000000-0000-4000-8000-000000000003') is null);
+select pg_temp.check_('7 herhaling blijft ignored', (pg_temp.confirmj((select b from t7), 'tr_a', 'paid') ->> 'result') = 'ignored');
+-- Ook zonder refund-rij is een annulering door het lid definitief (de reden alleen is genoeg).
+create temp table t7r as select * from tmc.payment_refunds where booking_id = (select b from t7);
+delete from tmc.payment_refunds where booking_id = (select b from t7);
+select pg_temp.check_('7 op tijd geannuleerd zonder refund-rij, daarna paid: nog steeds ignored',
+  (pg_temp.confirmj((select b from t7), 'tr_a', 'paid') ->> 'result') = 'ignored' and pg_temp.status_of((select b from t7)) = 'cancelled:within_window');
+insert into tmc.payment_refunds select * from t7r;
 -- Lid 3 (Vrij Trainen) op een groepsles over twee uur: geen dekking, dus
 -- bijkopen; lid 1 zou deze week nog gewoon kunnen boeken.
 select pg_temp.check_('7 start YN (over twee uur) voor lid 3 en betaal', (pg_temp.startj(3, 'd6000000-0000-4000-8000-000000000021') ->> 'ok')::boolean);
@@ -232,6 +252,10 @@ select pg_temp.check_('7 buiten venster: geannuleerd zonder refund',
   (select (j ->> 'ok')::boolean and (j ->> 'paid_extra_class')::boolean and not (j ->> 'within_window')::boolean and (j ->> 'refund_id') is null
    from pg_temp.cancelj(3, 'd6000000-0000-4000-8000-000000000021') j));
 select pg_temp.check_('7 geen intentie voor tr_e', not exists (select 1 from tmc.payment_refunds r join tmc.payments p on p.id = r.payment_id where p.mollie_payment_id = 'tr_e'));
+-- Te laat geannuleerd, geen refund: een latere webhook op de betaling (bijvoorbeeld een chargeback) laat de boeking niet herleven.
+select pg_temp.check_('7 te laat geannuleerd, daarna paid: ignored, blijft cancelled:late',
+  (select (pg_temp.confirmj(k.id, 'tr_e', 'paid') ->> 'result') = 'ignored' and pg_temp.status_of(k.id) = 'cancelled:late'
+   from tmc.bookings k where k.drop_in_payment_id = 'tr_e'));
 
 -- 8. Sessie geannuleerd door de studio: betaalde extra les krijgt een refund-intentie, pending vervalt.
 select pg_temp.check_('8 lid 3 betaalt extra les op Y3', (pg_temp.startj(3, 'd6000000-0000-4000-8000-000000000004') ->> 'ok')::boolean);
@@ -244,6 +268,9 @@ select pg_temp.check_('8 cancel_class_session_core: refund_id voor de betaalde e
    from tmc.cancel_class_session_core('d6000000-0000-4000-8000-000000000004', 'test', pg_temp.uid(9)) j));
 select pg_temp.check_('8 pending van lid 1 is vervallen met session_cancelled',
   exists (select 1 from tmc.bookings where profile_id = pg_temp.uid(1) and session_id = 'd6000000-0000-4000-8000-000000000004' and status = 'cancelled' and cancellation_reason = 'session_cancelled'));
+select pg_temp.check_('8 door de studio geannuleerd, daarna paid: ignored, blijft cancelled:session_cancelled',
+  (select (pg_temp.confirmj(k.id, 'tr_f', 'paid') ->> 'result') = 'ignored' and pg_temp.status_of(k.id) = 'cancelled:session_cancelled'
+   from tmc.bookings k where k.drop_in_payment_id = 'tr_f'));
 
 -- 9. Omzetview en rechten.
 select pg_temp.check_('9 v_revenue_lines: extra_class valt onder les_tegoed', (select revenue_category from tmc.v_revenue_lines where payment_id = (select id from tmc.payments where mollie_payment_id = 'tr_a')) = 'les_tegoed');
@@ -251,8 +278,18 @@ select pg_temp.check_('9 lid kan geen pending of betaalde rij inserten',
   pg_temp.as_role('authenticated', $q$insert into tmc.bookings (profile_id, session_id, session_date, pillar, iso_week, iso_year, status, drop_in_price_cents) values ('a6000000-0000-4000-8000-000000000001', 'd6000000-0000-4000-8000-000000000001', current_date, 'yoga_mobility', 1, 2026, 'pending_payment', 0)$q$) = '42501');
 select pg_temp.check_('9 lid kan zijn rij niet zelf op booked zetten',
   pg_temp.as_role('authenticated', $q$update tmc.bookings set status = 'booked' where profile_id = 'a6000000-0000-4000-8000-000000000003'$q$) = '42501');
-select pg_temp.check_('9 lid kan confirm_extra_class_booking niet aanroepen', pg_temp.as_role('authenticated', $q$select tmc.confirm_extra_class_booking('00000000-0000-0000-0000-000000000000', 'x', 'paid')$q$) = '42501');
-select pg_temp.check_('9 lid kan request_booking_refund niet aanroepen', pg_temp.as_role('authenticated', $q$select tmc.request_booking_refund('00000000-0000-0000-0000-000000000000', 'x', 'member', null)$q$) = '42501');
+-- Rechten via has_function_privilege en niet via een aanroep: een geweigerde
+-- SECURITY DEFINER-aanroep laat de lokale PG17 crashen (segfault), waardoor
+-- dit script nooit uitliep.
+select pg_temp.check_('9 lid en anon kunnen confirm_extra_class_booking niet aanroepen',
+  not has_function_privilege('authenticated', 'tmc.confirm_extra_class_booking(uuid, text, text)', 'execute')
+  and not has_function_privilege('anon', 'tmc.confirm_extra_class_booking(uuid, text, text)', 'execute'));
+select pg_temp.check_('9 rechten op confirm: alleen postgres en service_role',
+  (select array_agg(distinct a.grantee::regrole::text order by a.grantee::regrole::text) = array['postgres', 'service_role']
+   from pg_proc p, aclexplode(p.proacl) a
+   where p.oid = 'tmc.confirm_extra_class_booking(uuid, text, text)'::regprocedure and a.privilege_type = 'EXECUTE'));
+select pg_temp.check_('9 lid kan request_booking_refund niet aanroepen',
+  not has_function_privilege('authenticated', 'tmc.request_booking_refund(uuid, text, text, uuid)', 'execute'));
 select pg_temp.check_('9 service_role kan confirm wel, maar een onbekende rij geeft booking_not_found',
   (select (tmc.confirm_extra_class_booking('00000000-0000-0000-0000-000000000000', 'x', 'paid') ->> 'reason') = 'booking_not_found'));
 

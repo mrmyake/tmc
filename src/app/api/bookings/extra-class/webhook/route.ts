@@ -11,7 +11,12 @@ import {
 } from "@/lib/chargebacks/process";
 import { classifyFailure, describeError } from "@/lib/orders/activation-failure";
 import { applyExtraClassOutcome } from "@/lib/extra-class/confirm";
-import { outcomeForMollieStatus, vatSplit } from "@/lib/extra-class/core";
+import {
+  centsFromMollieAmount,
+  outcomeForMollieStatus,
+  shouldStopAfterRefundSync,
+  vatSplit,
+} from "@/lib/extra-class/core";
 
 /**
  * Mollie-webhook voor bijgekochte extra lessen (spec-weekcap-extra-les.md),
@@ -20,10 +25,13 @@ import { outcomeForMollieStatus, vatSplit } from "@/lib/extra-class/core";
  * boeking wordt gevonden op bookings.drop_in_payment_id.
  *
  * Volgorde: betaling ophalen, betaalregel spiegelen (drie stappen, zodat een
- * herlevering niets dubbel doet), refunds en chargebacks spiegelen, daarna
- * de uitkomst toepassen via tmc.confirm_extra_class_booking (idempotent met
- * statusguard). Een te late betaling op een al vrijgegeven plek wordt daar
- * alsnog bevestigd als het nog past, anders terugbetaald.
+ * herlevering niets dubbel doet), refunds en chargebacks spiegelen. Gaat er
+ * geld terug of is er een terugbetaling aangevraagd, dan stopt de webhook
+ * daar: een refund-update is geen nieuwe betaling. Anders de uitkomst
+ * toepassen via tmc.confirm_extra_class_booking (idempotent met statusguard).
+ * Een te late betaling op een door een verlopen of afgebroken betaling
+ * vrijgegeven plek wordt daar alsnog bevestigd als het nog past, anders
+ * terugbetaald; een door het lid of de studio geannuleerde boeking nooit.
  *
  * Responscodes: 200 op alles wat verwerkt is of waarvan herhaling dezelfde
  * uitkomst geeft; 500 op transiënte fouten (Mollie niet bereikbaar, key
@@ -155,6 +163,28 @@ export async function POST(request: Request) {
           metadataType: "extra_class",
         },
       });
+    }
+
+    // Gaat er geld terug of is er een terugbetaling aangevraagd, dan is dit
+    // een refund-update en geen nieuwe betaling: na het spiegelen stoppen.
+    // Zonder deze poort herleeft een op tijd geannuleerde boeking, omdat de
+    // betaling bij Mollie op 'paid' blijft staan (zie shouldStopAfterRefundSync).
+    // Faalt de lookup, dan gaat de webhook door: de RPC heeft dezelfde regel.
+    const { data: refundRows, error: refundRowsErr } = await admin
+      .from("payment_refunds")
+      .select("id")
+      .eq("booking_id", booking.id)
+      .limit(1);
+    if (refundRowsErr) {
+      console.error("[extra-class/webhook] payment_refunds lookup failed", booking.id, refundRowsErr);
+    }
+    if (
+      shouldStopAfterRefundSync({
+        amountRefundedCents: centsFromMollieAmount(payment.amountRefunded?.value),
+        hasRefundRow: (refundRows?.length ?? 0) > 0,
+      })
+    ) {
+      return NextResponse.json({ ok: true, result: "refund_only" });
     }
 
     const outcome = outcomeForMollieStatus(payment.status);
