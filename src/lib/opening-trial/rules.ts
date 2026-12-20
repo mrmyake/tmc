@@ -1,6 +1,7 @@
 /**
- * Pure regels van de gratis proefles in de openingsperiode
- * (spec-community-growth.md par. 1 "Gratis openingsperiode"). Geen server- of
+ * Pure regels van de gratis proefles (spec-community-growth.md par. 1
+ * "Gratis openingsperiode"; sinds het besluit van 2026-12-20 is dit de enige
+ * proefles en staat hij op /proefles, de periode is de noodrem). Geen server- of
  * browserimports, zodat node:test de module direct laadt
  * (scripts/opening-trial/rules.test.mts).
  *
@@ -68,11 +69,11 @@ export const OPENING_REASON_MESSAGE: Record<string, string> = {
   // COPY: confirm met Marlon
   invalid_email: "Dit e-mailadres herkennen we niet.",
   // COPY: confirm met Marlon
-  period_closed: "De gratis proeflessen van onze openingsperiode zijn afgelopen. Je kunt wel een proefles boeken tegen het drop-in-tarief.",
+  period_closed: "De gratis proefles is op dit moment niet te boeken. Laat je gegevens achter, dan belt Marlon je terug.",
   // COPY: confirm met Marlon
-  already_customer: "Je bent al bij ons bekend als lid of klant. De gratis proefles is voor nieuwe gezichten. Log in om te boeken, of neem contact met ons op.",
+  already_customer: "Je traint al bij ons. De gratis proefles is voor nieuwe gezichten. Log in om te boeken, of boek een losse les.",
   // COPY: confirm met Marlon
-  already_used: "Je hebt al een gratis proefles gehad of geboekt. Een tweede gratis proefles is niet mogelijk, maar je kunt wel een proefles boeken tegen het drop-in-tarief.",
+  already_used: "Je hebt je gratis proefles al gehad. Een tweede gratis proefles is niet mogelijk, maar je kunt wel een losse les boeken.",
   // COPY: confirm met Marlon
   email_already_booked: "Dit e-mailadres staat al ingeschreven voor deze les.",
   // COPY: confirm met Marlon
@@ -151,8 +152,26 @@ export function openingStepForReason(
 }
 
 /**
+ * Welke variant van het scherm "geen gratis proefles voor jou" de bezoeker
+ * krijgt (besluit 2026-12-20, spec-community-growth.md): "customer" voor wie
+ * al lid of klant is (already_customer, van beide RPC's), "used" voor wie de
+ * gratis proefles al had (already_used van tmc.book_opening_trial,
+ * already_used_code van tmc.redeem_trial_code). Elke andere reason: geen
+ * scherm, de gewone melding. Dit is alleen weergave; de RPC's beslissen.
+ */
+export type TrialRefusal = "customer" | "used";
+
+export function trialRefusalForReason(reason: string | undefined): TrialRefusal | undefined {
+  if (reason === "already_customer") return "customer";
+  if (reason === "already_used" || reason === "already_used_code") return "used";
+  return undefined;
+}
+
+/**
  * Label voor een proefboeking op de deelnemerslijsten en in de kiosk.
- * pending wint (de betaling loopt nog), dan de bron.
+ * pending wint (de betaling loopt nog), dan de bron. Een betaalde boeking
+ * (source 'paid') heet sinds 2026-12-20 een losse les: de proefles is altijd
+ * gratis.
  */
 export function trialSourceLabel(args: {
   source: TrialBookingSource;
@@ -160,11 +179,57 @@ export function trialSourceLabel(args: {
   priceLabel?: string | null;
 }): string {
   // COPY: confirm met Marlon
-  if (args.status === "pending") return "Proefles, wacht op betaling";
+  if (args.status === "pending") return "Losse les, wacht op betaling";
   // COPY: confirm met Marlon
   if (args.source === "opening") return "Proefles, gratis";
   // COPY: confirm met Marlon
   if (args.source === "code") return "Proefles via code";
   // COPY: confirm met Marlon
-  return args.priceLabel ? `Proefles ${args.priceLabel}` : "Proefles";
+  return args.priceLabel ? `Losse les ${args.priceLabel}` : "Losse les";
 }
+
+/**
+ * Wat /proefles toont bij het pijlerfilter van een actiepagina (?actie=).
+ * Pure regel, zodat hij te testen is zonder Next.js. Het filter versmalt
+ * alleen de weergave; of een boeking gratis is beslist de RPC.
+ *
+ * - Zonder filter: beide tabs, de keuze volgt ?soort=.
+ * - vrij_trainen: alleen de slotkiezer, geen tabs.
+ * - Een lespijler (yoga_mobility, kettlebell, ...): alleen de lessen van die
+ *   pijler, geen tabs. `listPillar` is het filter voor de lessenlijst.
+ */
+export interface FreeTrialView {
+  soort: "les" | "vrij";
+  showLes: boolean;
+  showVrij: boolean;
+  listPillar: string | null;
+}
+
+export function freeTrialView(
+  pillarFilter: string | null | undefined,
+  soortParam: string | null | undefined,
+): FreeTrialView {
+  const filter = pillarFilter || null;
+  if (filter === "vrij_trainen") {
+    return { soort: "vrij", showLes: false, showVrij: true, listPillar: null };
+  }
+  if (filter) {
+    return { soort: "les", showLes: true, showVrij: false, listPillar: filter };
+  }
+  return {
+    soort: soortParam === "vrij" ? "vrij" : "les",
+    showLes: true,
+    showVrij: true,
+    listPillar: null,
+  };
+}
+
+/**
+ * Terugval als er binnen het pijlerfilter geen gratis plek meer is: liever
+ * alle lessen en vrij trainen tonen dan een dood spoor.
+ */
+export const FREE_TRIAL_VIEW_FALLBACK: Pick<FreeTrialView, "showLes" | "showVrij" | "listPillar"> = {
+  showLes: true,
+  showVrij: true,
+  listPillar: null,
+};

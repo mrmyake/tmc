@@ -145,7 +145,22 @@ export function buildPurchasePayload(input: PurchasePayloadInput): MpPayload | n
   };
 }
 
-// ---- trial_booked ----
+// ---- trial_booked en single_class_booked ----
+//
+// Sinds 2026-12-20 is de proefles altijd gratis. Een betaalde boeking
+// (source paid) is een losse les en krijgt een eigen event,
+// single_class_booked, met het bedrag dat Mollie verwerkte. Dat event is
+// geen conversie: het telt omzet, geen nieuwe bezoeker. trial_booked blijft
+// de conversie en vuurt alleen nog voor code en free.
+
+/** Eventnaam bij de bron van de boeking. */
+export function trialEventNameForSource(
+  source: string | null | undefined,
+): "trial_booked" | "single_class_booked" | null {
+  if (source === "paid") return "single_class_booked";
+  if (source === "code" || source === "opening") return "trial_booked";
+  return null;
+}
 
 export type TrialType = "paid" | "code" | "free";
 
@@ -198,7 +213,9 @@ export function buildTrialBookedPayload(input: TrialBookedPayloadInput): MpPaylo
   const clientId = sanitizeGaClientId(input.clientId);
   if (!clientId) return null;
   const trialType = trialTypeForSource(input.source);
-  if (!trialType) return null;
+  const eventName = trialEventNameForSource(input.source);
+  if (!trialType || !eventName) return null;
+  const isTrial = eventName === "trial_booked";
 
   const sessionId = sanitizeGaSessionId(input.sessionId);
   const code = trialType === "code" ? trialCodeParam(input.code) : null;
@@ -213,10 +230,11 @@ export function buildTrialBookedPayload(input: TrialBookedPayloadInput): MpPaylo
     consent: mpConsent(input.adConsent),
     events: [
       {
-        name: "trial_booked",
+        name: eventName,
         params: {
           ...(sessionId ? { session_id: sessionId } : {}),
-          trial_type: trialType,
+          // trial_type hoort bij de proefles; een losse les heeft hem niet.
+          ...(isTrial ? { trial_type: trialType } : {}),
           ...(input.pillar ? { pillar: input.pillar } : {}),
           ...(code ? { code } : {}),
           // Optioneel veld: weggelaten zolang er geen actiepagina is. Nooit

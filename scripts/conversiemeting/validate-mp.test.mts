@@ -45,7 +45,7 @@ async function validate(payload: MpPayload): Promise<Array<Record<string, unknow
 
 const PAYLOADS: Array<[label: string, payload: MpPayload | null]> = [
   [
-    "trial_booked paid, productie, ad_consent granted",
+    "single_class_booked (paid), productie, ad_consent granted",
     buildTrialBookedPayload({
       trialBookingId: "0f1e2d3c-4b5a-4968-8777-66554433aabb",
       isTest: false,

@@ -78,6 +78,45 @@ export async function lookupCampaignLanding(slug: string): Promise<CampaignLandi
 }
 
 /**
+ * De actiepagina bij een slug, los van de gekoppelde code (besluit
+ * 2026-12-20): de actiepagina's leiden naar de gratis proefles op /proefles
+ * en gebruiken de code niet meer. Alleen de slug moet bestaan, actief zijn en
+ * niet verlopen (zelfde voorwaarden als p_campaign_slug in
+ * tmc.book_opening_trial). Leest de code bewust niet, zodat hij op dit pad
+ * nergens in het geheugen van de pagina komt. Uitschakelen van een
+ * actiepagina gaat via `active` of `valid_through`, niet via de code.
+ *
+ * Een momentopname voor weergave en routering (pijlerfilter, slug in de
+ * URL); de RPC valideert de slug bij het boeken opnieuw.
+ */
+export interface ActiveLanding {
+  slug: string;
+  source: string;
+  pillarFilter: ActiePillarFilter | null;
+}
+
+export async function lookupActiveLanding(slug: unknown): Promise<ActiveLanding | null> {
+  if (!isActieSlug(slug) || !isAdminConfigured()) return null;
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("campaign_landings")
+    .select("slug, source, pillar_filter, active, valid_through")
+    .eq("slug", slug)
+    .maybeSingle<Omit<LandingRow, "trial_code">>();
+  if (error) {
+    console.error("[actie/lookup] active landing query failed", error.code, error.message);
+    return null;
+  }
+  if (!data || !data.active) return null;
+  if (data.valid_through !== null && data.valid_through < amsterdamToday()) return null;
+  return {
+    slug: data.slug,
+    source: data.source,
+    pillarFilter: isActiePillarFilter(data.pillar_filter) ? data.pillar_filter : null,
+  };
+}
+
+/**
  * De actiepagina van deze bezoeker: de slug uit het ondertekende cookie
  * tmc_actie, bij elk gebruik opnieuw opgezocht en gevalideerd. Null zonder
  * (geldig) cookie of als de slug of de code intussen niet meer bruikbaar is.

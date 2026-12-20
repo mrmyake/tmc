@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { withAttribution, type AttributionParams } from "@/lib/attribution/params";
 import { Container } from "@/components/layout/Container";
 import { Section } from "@/components/layout/Section";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
@@ -17,6 +19,8 @@ interface Props {
   /** De pagina wordt opnieuw opgehaald na een geldige code: knop blijft bezig. */
   finishing?: boolean;
   onValid: () => void;
+  /** Advertentie- en campagneparameters; reizen mee in de uitweg naar /proefles. */
+  attribution?: AttributionParams;
 }
 
 /**
@@ -31,6 +35,7 @@ export function CodeEntry({
   initialMessage = "",
   finishing = false,
   onValid,
+  attribution = {},
 }: Props) {
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState(initialMessage);
@@ -101,6 +106,19 @@ export function CodeEntry({
               {busy || finishing ? "Bezig..." : "Code controleren"}
             </Button>
           </form>
+
+          {/* De uitweg: de proefles is ook zonder code gratis (besluit
+              2026-12-20), dus niemand loopt hier vast. */}
+          <p className="mt-8 text-sm text-text-muted">
+            {/* COPY: confirm met Marlon */}
+            Geen code?{" "}
+            <Link
+              href={withAttribution("/proefles", attribution)}
+              className="text-text underline underline-offset-4 hover:text-accent"
+            >
+              Boek je gratis proefles
+            </Link>
+          </p>
         </ScrollReveal>
       </Container>
     </Section>

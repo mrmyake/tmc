@@ -271,7 +271,7 @@ async function notifyVisitorsRescheduled(args: {
   const [trialsRes, guestsRes] = await Promise.all([
     admin
       .from("trial_bookings")
-      .select("id, name, email, cancel_token, price_paid_cents")
+      .select("id, name, email, cancel_token, price_paid_cents, source")
       .eq("session_id", args.sessionId)
       .eq("status", "paid"),
     admin
@@ -285,15 +285,21 @@ async function notifyVisitorsRescheduled(args: {
 
   for (const t of trialsRes.data ?? []) {
     const firstName = (t.name ?? "").trim().split(" ")[0] ?? "";
+    // Betaald is een losse les; een gratis boeking is ofwel via een proefcode
+    // ofwel de gratis proefles. De mail zegt alleen "proefcode" tegen wie er
+    // echt een gebruikte (besluit 2026-12-20; daarvoor kreeg ook de gratis
+    // boeker die zin).
+    const trialKind: "paid" | "code" | "free" =
+      (t.price_paid_cents ?? 0) > 0 ? "paid" : t.source === "code" ? "code" : "free";
     await sendEmail({
       to: t.email,
       toName: firstName || undefined,
       // COPY: confirm met Marlon
-      subject: `Nieuwe tijd voor je proefles: ${args.newWhen}`,
+      subject: `Nieuwe tijd voor je ${trialKind === "paid" ? "losse les" : "proefles"}: ${args.newWhen}`,
       replyTo: VISITOR_REPLY_TO,
       react: VisitorSessionRescheduled({
         recipient: "trial",
-        trialKind: (t.price_paid_cents ?? 0) > 0 ? "paid" : "code",
+        trialKind,
         firstName,
         className: args.className,
         oldWhenLabel: args.oldWhen,

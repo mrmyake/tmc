@@ -28,7 +28,7 @@ import {
 } from "../../src/lib/yoga-test/scoring.ts";
 import { amsterdamDayAndTime, pickPreselectedSessionId } from "../../src/lib/yoga-test/preselect.ts";
 import { resolveQuizStart } from "../../src/lib/yoga-test/start.ts";
-import { codeBookingPath, paidBookingPath } from "../../src/lib/yoga-test/links.ts";
+import { callPath, trialBookingPath } from "../../src/lib/yoga-test/links.ts";
 
 // Roosterpunten zoals live op 2026-11-07 (day: 0 = zondag).
 const LIVE: ScheduleByOutcome = {
@@ -236,95 +236,42 @@ test("voorselectie: eerste sessie in de gekozen bucket, anders de eerstvolgende 
 });
 
 // ---- Startroute ----
+//
+// Sinds 2026-12-20 is de proefles altijd gratis: de startroute zoekt geen
+// code meer op en zet geen cookie. Hij bestaat alleen nog voor links in al
+// verstuurde mails en stuurt een bekende quiz naar /proefles.
 
-function deps(scope: string | null, cookieOk = true) {
-  const calls = { lookup: [] as string[], cookie: [] as string[] };
-  return {
-    calls,
-    deps: {
-      lookupScope: async (code: string) => {
-        calls.lookup.push(code);
-        return scope;
-      },
-      setCookie: async (code: string) => {
-        calls.cookie.push(code);
-        return cookieOk;
-      },
-    },
-  };
-}
 const LES = outcomes.p.classTypeId;
 const qs = (s: string) => new URLSearchParams(s);
 
-test("start: bekende quiz met bruikbare code zet het cookie en gaat naar de codeflow met de les", async () => {
-  const d = deps("yoga_mobility");
-  const target = await resolveQuizStart(qs(`quiz=yoga&les=${LES}&tijd=weekend`), d.deps);
-  assert.deepEqual(d.calls.lookup, ["JOUWYOGA"]);
-  assert.deepEqual(d.calls.cookie, ["JOUWYOGA"]);
-  assert.equal(target, `/proefles/code?les=${LES}&tijd=weekend`);
-  assert.ok(!target.includes("JOUWYOGA"), "de code staat nooit in de redirect");
+test("start: bekende quiz gaat naar de gratis proefles met les en tijd, zonder code", () => {
+  const target = resolveQuizStart(qs(`quiz=yoga&les=${LES}&tijd=weekend`));
+  assert.equal(target, `/proefles?les=${LES}&tijd=weekend`);
+  assert.ok(!/JOUWYOGA/i.test(target), "de code staat nooit in de redirect");
+  assert.equal(resolveQuizStart(qs(`quiz=yoga&les=${LES}`)), `/proefles?les=${LES}`);
 });
 
-test("start: scope all vraagt om de groepsles-tak, group is bruikbaar", async () => {
-  const all = await resolveQuizStart(qs(`quiz=yoga&les=${LES}`), deps("all").deps);
-  assert.equal(all, `/proefles/code?les=${LES}&soort=les`);
-  const group = await resolveQuizStart(qs(`quiz=yoga&les=${LES}`), deps("group").deps);
-  assert.equal(group, `/proefles/code?les=${LES}`);
-});
-
-test("start: onbekend quiz-id valt terug, zonder opzoeking en zonder cookie", async () => {
+test("start: onbekend quiz-id valt terug op /proefles/code", () => {
   for (const quiz of ["kracht", "", "constructor", "__proto__", "toString"]) {
-    const d = deps("yoga_mobility");
-    const target = await resolveQuizStart(qs(`quiz=${quiz}&les=${LES}`), d.deps);
-    assert.equal(target, `/proefles/code?les=${LES}`, `quiz "${quiz}"`);
-    assert.equal(d.calls.lookup.length, 0);
-    assert.equal(d.calls.cookie.length, 0);
+    assert.equal(resolveQuizStart(qs(`quiz=${quiz}&les=${LES}`)), `/proefles/code?les=${LES}`, `quiz "${quiz}"`);
   }
-  const d = deps("yoga_mobility");
-  assert.equal(await resolveQuizStart(qs(`les=${LES}`), d.deps), `/proefles/code?les=${LES}`);
-  assert.equal(d.calls.cookie.length, 0);
+  assert.equal(resolveQuizStart(qs(`les=${LES}`)), `/proefles/code?les=${LES}`);
 });
 
-test("start: een meegegeven ?code= wordt genegeerd", async () => {
-  const unknown = deps("yoga_mobility");
-  const t1 = await resolveQuizStart(qs(`quiz=kracht&code=GRATIS&les=${LES}`), unknown.deps);
-  assert.equal(t1, `/proefles/code?les=${LES}`);
-  assert.equal(unknown.calls.cookie.length, 0);
-
-  const known = deps("yoga_mobility");
-  const t2 = await resolveQuizStart(qs(`quiz=yoga&code=MOVENOW&les=${LES}`), known.deps);
-  assert.deepEqual(known.calls.lookup, ["JOUWYOGA"]);
-  assert.deepEqual(known.calls.cookie, ["JOUWYOGA"]);
-  assert.ok(!t2.includes("MOVENOW") && !t2.includes("code="));
-});
-
-test("start: negatieve lookup gaat naar de betaalde proefles met dezelfde voorselectie", async () => {
-  for (const scope of [null, "kettlebell", "vrij_trainen"]) {
-    const d = deps(scope);
-    const target = await resolveQuizStart(qs(`quiz=yoga&les=${LES}&tijd=weekdag-avond`), d.deps);
-    assert.equal(target, `/proefles/boeken?les=${LES}&tijd=weekdag-avond`, `scope ${scope}`);
-    assert.equal(d.calls.cookie.length, 0, "geen cookie bij een negatieve lookup");
+test("start: een meegegeven ?code= wordt genegeerd en komt nooit in de redirect", () => {
+  for (const params of [`quiz=kracht&code=GRATIS&les=${LES}`, `quiz=yoga&code=MOVENOW&les=${LES}`]) {
+    const target = resolveQuizStart(qs(params));
+    assert.ok(!target.includes("MOVENOW") && !target.includes("GRATIS") && !target.includes("code="), target);
   }
 });
 
-test("start: cookie dat niet gezet kan worden valt terug op de ingevulde code", async () => {
-  const d = deps("yoga_mobility", false);
-  const target = await resolveQuizStart(qs(`quiz=yoga&les=${LES}`), d.deps);
-  assert.equal(target, `/proefles/code?les=${LES}&code=JOUWYOGA`);
-});
-
-test("start: ongeldige les en tijd worden weggelaten", async () => {
-  const target = await resolveQuizStart(qs("quiz=yoga&les=niet-een-uuid&tijd=nacht"), deps("yoga_mobility").deps);
-  assert.equal(target, "/proefles/code");
+test("start: ongeldige les en tijd worden weggelaten", () => {
+  assert.equal(resolveQuizStart(qs("quiz=yoga&les=niet-een-uuid&tijd=nacht")), "/proefles");
   // Een geldige UUID die geen quizles is, telt ook niet.
-  const other = await resolveQuizStart(
-    qs("quiz=yoga&les=06e5bc5b-0d81-49d3-9ecb-741e6d0395be"),
-    deps("yoga_mobility").deps,
-  );
-  assert.equal(other, "/proefles/code");
+  assert.equal(resolveQuizStart(qs("quiz=yoga&les=06e5bc5b-0d81-49d3-9ecb-741e6d0395be")), "/proefles");
 });
 
-test("start: attributieparameters overleven de redirect, in elk van de drie uitkomsten", async () => {
+test("start: attributieparameters overleven de redirect, bij een bekende en een onbekende quiz", () => {
   const params =
     `quiz=yoga&les=${LES}&gclid=abc123&gbraid=gb1&wbraid=wb1&fbclid=fb1` +
     `&utm_source=google&utm_medium=cpc&utm_campaign=yoga&utm_term=t&utm_content=c` +
@@ -348,36 +295,37 @@ test("start: attributieparameters overleven de redirect, in elk van de drie uitk
     assert.equal(url.searchParams.get("les"), LES);
     assert.equal(url.searchParams.has("quiz"), false);
   };
-  const positive = await resolveQuizStart(qs(params), deps("yoga_mobility").deps);
-  assert.ok(positive.startsWith("/proefles/code?"));
-  check(positive);
-  const negative = await resolveQuizStart(qs(params), deps(null).deps);
-  assert.ok(negative.startsWith("/proefles/boeken?"));
-  check(negative);
-  const unknown = await resolveQuizStart(qs(params.replace("quiz=yoga", "quiz=nee")), deps("yoga_mobility").deps);
+  const known = resolveQuizStart(qs(params));
+  assert.ok(known.startsWith("/proefles?"));
+  check(known);
+  const unknown = resolveQuizStart(qs(params.replace("quiz=yoga", "quiz=nee")));
   assert.ok(unknown.startsWith("/proefles/code?"));
   check(unknown);
 });
 
 // ---- Links ----
 
-test("links: de codelink bevat nooit de code en draagt les, tijd en bron mee", () => {
-  const href = codeBookingPath(LES, "weekend", { gclid: "g1", utm_source: "instagram", utm_medium: "social" });
-  assert.ok(href.startsWith("/proefles/code/start?"));
-  assert.ok(!/JOUWYOGA/i.test(href));
+test("links: de doorlink gaat direct naar de gratis proefles, zonder code, met les, tijd en bron", () => {
+  const href = trialBookingPath(LES, "weekend", { gclid: "g1", utm_source: "instagram", utm_medium: "social" });
+  assert.ok(href.startsWith("/proefles?"));
+  assert.ok(!/JOUWYOGA/i.test(href) && !href.includes("code="));
   const url = new URL(href, "https://example.test");
-  assert.equal(url.searchParams.get("quiz"), "yoga");
+  assert.equal(url.pathname, "/proefles");
+  assert.equal(url.searchParams.has("quiz"), false);
   assert.equal(url.searchParams.get("les"), LES);
   assert.equal(url.searchParams.get("tijd"), "weekend");
   assert.equal(url.searchParams.get("gclid"), "g1");
   assert.equal(url.searchParams.get("utm_source"), "instagram", "een eigen bron blijft staan");
 });
 
-test("links: zonder eigen bron krijgt de doorlink de quizbron; de betaalde link gaat naar boeken", () => {
-  const url = new URL(paidBookingPath(LES, null, {}), "https://example.test");
-  assert.equal(url.pathname, "/proefles/boeken");
+test("links: zonder eigen bron krijgt de doorlink de quizbron; bellen opent het terugbelformulier", () => {
+  const url = new URL(trialBookingPath(LES, null, {}), "https://example.test");
+  assert.equal(url.pathname, "/proefles");
   assert.equal(url.searchParams.get("les"), LES);
   assert.equal(url.searchParams.get("utm_source"), "yoga_test");
   assert.equal(url.searchParams.get("utm_medium"), "quiz");
   assert.equal(url.searchParams.has("tijd"), false);
+  const call = new URL(callPath({}), "https://example.test");
+  assert.equal(call.pathname, "/proefles");
+  assert.equal(call.searchParams.get("kaart"), "bellen");
 });

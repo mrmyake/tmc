@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { resolveAttribution, withAttribution } from "@/lib/attribution/params";
 import { isActieSlug } from "@/lib/actie/core";
-import { lookupCampaignLanding } from "@/lib/actie/lookup";
+import { lookupActiveLanding } from "@/lib/actie/lookup";
 import { ACTIE_SHARED, GOOGLE_SCORE, actieContent } from "@/lib/actie/content";
 import { getRoosterPreview } from "@/lib/actie/rooster-preview";
 import { durationMinutes } from "@/lib/format-date";
@@ -60,9 +60,10 @@ export default async function ActiePage({ params, searchParams }: PageProps) {
   // knop naar de startroute draagt ze mee tot in de boeking.
   const attribution = resolveAttribution(sp, `/actie/${slug}`);
 
-  // Onbekende, inactieve of verlopen slug, of een ingetrokken, uitgeputte of
-  // verlopen code: door naar de organische pagina (307).
-  const landing = await lookupCampaignLanding(slug);
+  // Onbekende, inactieve of verlopen slug: door naar /proefles (307). Sinds
+  // het besluit van 2026-12-20 hangt de actiepagina niet meer aan de code:
+  // de knop leidt naar de gratis proefles en gebruikt geen code.
+  const landing = await lookupActiveLanding(slug);
   if (!landing) redirect(withAttribution("/proefles", attribution));
 
   const content = actieContent(landing.slug);
@@ -93,8 +94,8 @@ export default async function ActiePage({ params, searchParams }: PageProps) {
   const photo = trainers[0]?.photo;
   const photoUrl = photo ? urlFor(photo).width(1200).url() : null;
 
-  // LET OP: geen enkel veld van `landing` behalve slug gaat naar de client.
-  // landing.code blijft op de server (zie src/lib/actie/lookup.ts).
+  // Alleen de slug gaat naar de client. lookupActiveLanding leest de
+  // gekoppelde code niet eens (zie src/lib/actie/lookup.ts).
   return (
     <ActieLanding
       slug={landing.slug}

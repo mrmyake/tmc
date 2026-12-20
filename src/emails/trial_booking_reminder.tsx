@@ -14,11 +14,13 @@ export interface TrialBookingReminderProps {
   locationLabel?: string;
   /** "vrij_trainen" voor een proefuur vrij trainen; standaard de groepsles-variant. */
   variant?: "group" | "vrij_trainen";
+  /** Betaalde boeking: een losse les, geen proefles (besluit 2026-12-20). */
+  paid?: boolean;
 }
 
 /**
- * Herinnering een dag van tevoren voor een proefles (betaald, via code of
- * gratis in de openingsperiode), verstuurd door de send-reminders cron. Een
+ * Herinnering een dag van tevoren voor een losse les (betaald) of een
+ * proefles (via code of gratis), verstuurd door de send-reminders cron. Een
  * bezoeker heeft geen account, dus geen knop naar de app zoals in
  * booking_reminder.tsx; in plaats daarvan de annuleerlink als tekstlink
  * (linkregel: nooit een URL als zichtbare tekst).
@@ -32,7 +34,10 @@ export default function TrialBookingReminder({
   cancellationWindowHours,
   locationLabel = "Industrieweg 14P, Loosdrecht",
   variant = "group",
+  paid = false,
 }: TrialBookingReminderProps) {
+  // COPY: confirm met Marlon
+  const noun = paid ? "losse les" : "proefles";
   return (
     // COPY: confirm met Marlon
     <EmailLayout preview={`Morgen: ${className} · ${whenLabel}`}>
@@ -46,7 +51,7 @@ export default function TrialBookingReminder({
         }}
       >
         {/* COPY: confirm met Marlon */}
-        Morgen je proefles
+        Morgen je {noun}
       </Text>
       <Heading
         as="h1"
@@ -108,7 +113,7 @@ export default function TrialBookingReminder({
           }}
         >
           {/* COPY: confirm met Marlon */}
-          Annuleer je proefles
+          Annuleer je {noun}
         </Link>
       </Text>
 

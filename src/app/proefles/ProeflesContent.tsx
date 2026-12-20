@@ -25,14 +25,22 @@ const benefits = [
  * (spec-marketing-attribution.md); ze gaan met de bannerkeuze van dit moment
  * mee in de JSON-body en worden server-side opnieuw gevalideerd.
  *
- * Sinds de organische /proefles (spec-proefles-funnel.md) opent dit formulier
- * vanuit de regel "Liever eerst bellen?"; onBack brengt de bezoeker terug.
+ * Opent op /proefles vanuit de regel "Liever eerst bellen?" (of
+ * ?kaart=bellen); onBack brengt de bezoeker terug naar de lijst. Staat de
+ * gratis proefles dicht (noodrem), dan is dit formulier de hele pagina, met
+ * een footnote die naar de losse les wijst.
  */
 export function ProeflesContent({
   attribution = {},
   onBack,
+  footnote,
 }: {
   attribution?: AttributionParams;
+  /**
+   * Regel onder de inleiding. Gebruikt door de noodrem op /proefles (de
+   * gratis proefles staat dicht): uitleg plus de link naar de losse les.
+   */
+  footnote?: React.ReactNode;
   /** Terug naar de keuzepagina (/proefles); zonder callback geen teruglink. */
   onBack?: () => void;
 }) {
@@ -108,6 +116,11 @@ export function ProeflesContent({
                 bij je past en ontdek het zelf. Geen verplichtingen, geen
                 verkooppraatje, gewoon een goede training.
               </p>
+              {footnote && (
+                <p className="text-text-muted text-sm leading-relaxed mb-10 border-l border-accent/60 pl-4">
+                  {footnote}
+                </p>
+              )}
               <ul className="border-y border-bg-subtle divide-y divide-bg-subtle">
                 {benefits.map((benefit, i) => (
                   <li

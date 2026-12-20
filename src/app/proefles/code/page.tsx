@@ -3,7 +3,10 @@ import { getTrialSessionOptions } from "@/lib/trial-sessions";
 import { resolveCodeFlowView } from "@/lib/actie/resolve";
 import { actieContent } from "@/lib/actie/content";
 import { loadVisitorSlotPicker } from "@/lib/trial-codes/vrij-trainen-query";
-import { resolveAttribution } from "@/lib/attribution/params";
+import { redirect } from "next/navigation";
+import { resolveAttribution, withAttribution } from "@/lib/attribution/params";
+import { isActieSlug } from "@/lib/actie/core";
+import { singleClassPriceLabel } from "@/lib/single-class-price";
 import { normalizeTrialCode } from "@/lib/trial-codes/normalize";
 import { pickPreselectedSessionId } from "@/lib/yoga-test/preselect";
 import { CodeFlow, type CodeSoort } from "./CodeFlow";
@@ -25,7 +28,7 @@ export const dynamic = "force-dynamic";
  * dezelfde als in de betaalde flow, beperkt tot de scope van de code en
  * zonder prijzen; bij scope vrij trainen de slotkiezer. Bij scope all kiest
  * de bezoeker eerst zelf (groepsles of vrij trainen) en houdt ?soort=les|vrij
- * die keuze vast, zoals op /proefles/gratis; zonder of met een onbekende
+ * die keuze vast, zoals op /proefles; zonder of met een onbekende
  * soort toont de pagina de keuzestap. Bij elke andere scope wordt soort
  * genegeerd. Het cookie bewijst alleen een recente geldige codecheck
  * en bevat de scope niet: die zoeken we hier bij elke render opnieuw op in
@@ -58,6 +61,18 @@ export default async function TrialCodePage(props: {
 
   // Zelf ingevoerde code (proefcode-cookie) gaat voor; anders de actie.
   const view = await resolveCodeFlowView();
+  // Geen code en geen actie-cookie, maar wel via een actiepagina
+  // binnengekomen (andere browser, cookie geweigerd of verlopen): direct door
+  // naar de gratis proefles met de slug in de URL (besluit 2026-12-20). De
+  // slug komt uit het landingspad; /proefles valideert hem opnieuw.
+  if (!view && !initialCode) {
+    const landingSlug = /^\/actie\/([a-z0-9-]{1,64})(?:[/?#]|$)/.exec(
+      attribution.landing_path ?? "",
+    )?.[1];
+    if (isActieSlug(landingSlug)) {
+      redirect(withAttribution(`/proefles?actie=${landingSlug}`, attribution));
+    }
+  }
   const scope = view?.scope ?? null;
   const display: CodeDisplay | null = !view
     ? null
@@ -82,6 +97,9 @@ export default async function TrialCodePage(props: {
   const preselectedSessionId = showList
     ? pickPreselectedSessionId(options, first(sp.les), first(sp.tijd))
     : null;
+  // Alleen voor het weigerscherm (al lid of code al gebruikt); zonder
+  // catalogusrij geen bedrag.
+  const priceLabel = await singleClassPriceLabel();
   return (
     <CodeFlow
       preselectedSessionId={preselectedSessionId}
@@ -92,6 +110,7 @@ export default async function TrialCodePage(props: {
       soort={soort}
       initialCode={initialCode}
       attribution={attribution}
+      singleClassPriceLabel={priceLabel}
     />
   );
 }

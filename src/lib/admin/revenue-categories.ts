@@ -12,7 +12,10 @@ export const UNKNOWN_RATE_CATEGORY = "tarief onbekend";
 // COPY: confirm met Marlon
 const CATEGORY_LABELS: Record<string, string> = {
   [UNKNOWN_RATE_CATEGORY]: "Tarief onbekend",
-  proefles: "Proeflessen",
+  // De sleutel blijft 'proefles' (historische data); het label is sinds
+  // 2026-12-20 "Losse lessen": alleen betaalde boekingen geven omzet en die
+  // heten nu zo. De proefles zelf is altijd gratis.
+  proefles: "Losse lessen",
   abonnement: "Abonnementen",
   personal_training: "Personal training",
   les_tegoed: "Lestegoed",

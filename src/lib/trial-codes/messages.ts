@@ -13,7 +13,7 @@ export const CODE_NOT_AVAILABLE_MESSAGE =
 // of gepland (tmc.redeem_trial_code, reason already_customer).
 // COPY: confirm met Marlon
 export const CODE_ALREADY_CUSTOMER_MESSAGE =
-  "Deze code is alleen voor nieuwe leden. Je bent al bij ons bekend, of je hebt al een proefles gehad of gepland. Boek je proefles tegen het drop-in-tarief, of neem contact met ons op.";
+  "Deze code is alleen voor nieuwe leden. Je bent al bij ons bekend, of je hebt al een proefles gehad of gepland. Log in om te boeken, of boek een losse les.";
 // Code met "een keer per persoon": dit e-mailadres of nummer heeft deze code
 // al gebruikt (reason already_used_code).
 // COPY: confirm met Marlon

@@ -8,6 +8,9 @@ import {
   openingSpotsLeft,
   openingStepForReason,
   trialSourceLabel,
+  trialRefusalForReason,
+  freeTrialView,
+  FREE_TRIAL_VIEW_FALLBACK,
 } from "../../src/lib/opening-trial/rules.ts";
 
 // Gratis proefles in de openingsperiode: de pure regels die de pagina's
@@ -83,7 +86,46 @@ test("label op de deelnemerslijsten en de kiosk per bron", () => {
   assert.equal(trialSourceLabel({ source: "opening", status: "paid" }), "Proefles, gratis");
   assert.equal(trialSourceLabel({ source: "opening", status: "no_show" }), "Proefles, gratis");
   assert.equal(trialSourceLabel({ source: "code", status: "attended" }), "Proefles via code");
-  assert.equal(trialSourceLabel({ source: "paid", status: "paid" }), "Proefles");
-  assert.equal(trialSourceLabel({ source: "paid", status: "paid", priceLabel: "17,00 euro" }), "Proefles 17,00 euro");
-  assert.equal(trialSourceLabel({ source: "paid", status: "pending" }), "Proefles, wacht op betaling");
+  // Een betaalde boeking is sinds 2026-12-20 een losse les.
+  assert.equal(trialSourceLabel({ source: "paid", status: "paid" }), "Losse les");
+  assert.equal(trialSourceLabel({ source: "paid", status: "paid", priceLabel: "17,00 euro" }), "Losse les 17,00 euro");
+  assert.equal(trialSourceLabel({ source: "paid", status: "pending" }), "Losse les, wacht op betaling");
+});
+
+test("weigerscherm per reden: bestaande klant krijgt een eigen variant, al gehad het gewone scherm", () => {
+  // already_customer: "Je traint al bij ons." met inloggen als eerste knop.
+  assert.equal(trialRefusalForReason("already_customer"), "customer");
+  // already_used (gratis) en already_used_code (code): "Je hebt je gratis proefles al gehad."
+  assert.equal(trialRefusalForReason("already_used"), "used");
+  assert.equal(trialRefusalForReason("already_used_code"), "used");
+  // Elke andere reden blijft een gewone foutmelding in het formulier.
+  for (const reason of ["period_closed", "session_full", "invalid_input", "iets", "", null, undefined]) {
+    assert.equal(trialRefusalForReason(reason as string | undefined), undefined, String(reason));
+  }
+});
+
+test("pijlerfilter van een actiepagina: alleen die lijst, zonder tabs", () => {
+  // /actie/google-yoga: alleen yoga en mobility, geen tab vrij trainen.
+  assert.deepEqual(freeTrialView("yoga_mobility", undefined), {
+    soort: "les", showLes: true, showVrij: false, listPillar: "yoga_mobility",
+  });
+  assert.deepEqual(freeTrialView("kettlebell", "vrij"), {
+    soort: "les", showLes: true, showVrij: false, listPillar: "kettlebell",
+  }, "?soort=vrij wint niet van het filter");
+  // Vrij trainen: alleen de slotkiezer.
+  assert.deepEqual(freeTrialView("vrij_trainen", "les"), {
+    soort: "vrij", showLes: false, showVrij: true, listPillar: null,
+  });
+});
+
+test("zonder pijlerfilter: beide tabs en ?soort= kiest", () => {
+  for (const filter of [null, undefined, ""]) {
+    assert.deepEqual(freeTrialView(filter, undefined), {
+      soort: "les", showLes: true, showVrij: true, listPillar: null,
+    });
+    assert.equal(freeTrialView(filter, "vrij").soort, "vrij");
+    assert.equal(freeTrialView(filter, "onzin").soort, "les");
+  }
+  // De terugval bij een leeg gefilterde lijst toont alles.
+  assert.deepEqual(FREE_TRIAL_VIEW_FALLBACK, { showLes: true, showVrij: true, listPillar: null });
 });

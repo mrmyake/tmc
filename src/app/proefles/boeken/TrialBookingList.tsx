@@ -18,6 +18,7 @@ import type { AttributionParams } from "@/lib/attribution/params";
 
 import type { TrialSessionOption } from "@/lib/trial-sessions";
 import type { TrialCodeScope } from "@/lib/trial-codes/scope";
+import type { TrialRefusal } from "@/lib/opening-trial/rules";
 import {
   CodeInfoBanner,
   codeFlowEyebrow,
@@ -27,11 +28,12 @@ import {
 interface Props {
   options: TrialSessionOption[];
   /**
-   * "paid": drop-in-prijs betalen via Mollie. "code": gratis via een
-   * proefcode uit /proefles/code (geen prijzen, geen Mollie); de code zelf
-   * zit in het httpOnly-cookie en wordt server-side gelezen. "free": gratis
-   * in de openingsperiode (/proefles/gratis, tmc.book_opening_trial);
-   * spotsAvailable is dan het aantal gratis plekken dat nog over is.
+   * "paid": de losse les op /losse-les, catalogusprijs betalen via Mollie.
+   * "code": gratis via een proefcode uit /proefles/code (geen prijzen, geen
+   * Mollie); de code zelf zit in het httpOnly-cookie en wordt server-side
+   * gelezen. "free": de gratis proefles op /proefles
+   * (tmc.book_opening_trial); spotsAvailable is dan het aantal gratis
+   * plekken dat nog over is.
    */
   mode: "paid" | "code" | "free";
   /** Code-modus: de code bleek bij het boeken niet (meer) geldig. */
@@ -42,10 +44,22 @@ interface Props {
    */
   codeInfo?: { display: CodeDisplay; scope: TrialCodeScope; onChangeCode: () => void };
   /**
-   * Gratis modus: de pagina heeft zelf al een kop en de keuze tussen
-   * groepsles en vrij trainen; de lijst toont dan geen eigen kop.
+   * De pagina heeft zelf al een kop (gratis proefles: ook de keuze tussen
+   * groepsles en vrij trainen; losse les: kop en prijs); de lijst toont dan
+   * geen eigen kop.
    */
   embedded?: boolean;
+  /**
+   * Gratis modus: slug van de actiepagina uit ?actie= (nooit een code). Gaat
+   * mee naar de actie; de RPC valideert hem en schrijft trial_bookings.action_page.
+   */
+  campaignSlug?: string | null;
+  /**
+   * Gratis en code-modus: deze persoon krijgt geen gratis proefles (al lid of
+   * al gehad). De pagina toont dan het weigerscherm met de weg naar de losse
+   * les. Zonder callback blijft het de foutregel onder het formulier.
+   */
+  onRefused?: (refusal: TrialRefusal) => void;
   /**
    * Advertentie- en campagneparameters uit de URL van de pagina
    * (spec-marketing-attribution.md); gaan met de bannerkeuze mee in de
@@ -66,6 +80,8 @@ export function TrialBookingList({
   onCodeInvalid,
   codeInfo,
   embedded = false,
+  campaignSlug = null,
+  onRefused,
   attribution = {},
   initialSelectedId = null,
 }: Props) {
@@ -95,20 +111,26 @@ export function TrialBookingList({
     const gaMeta = await readGaSubmitMeta();
 
     if (isFree) {
-      // Gratis openingsperiode: eigen actie en RPC, geen Mollie en geen code.
+      // Gratis proefles: eigen actie en RPC, geen Mollie en geen code.
       const result = await startOpeningTrialBooking({
         sessionId: selected.id,
         name,
         email,
         phone,
+        campaignSlug,
         attribution: leadAttributionForSubmit(attribution),
         ga: gaMeta,
       });
       if (!result.ok) {
         setBusy(false);
         if (result.step === "period") {
-          // De periode is intussen voorbij: terug naar de drie kaarten.
+          // De gratis proefles staat intussen dicht (noodrem): /proefles
+          // toont dan het terugbelformulier.
           window.location.assign("/proefles");
+          return;
+        }
+        if (result.refusal && onRefused) {
+          onRefused(result.refusal);
           return;
         }
         if (result.step === "session") {
@@ -142,6 +164,10 @@ export function TrialBookingList({
       if (isCode && result.step === "code") {
         // Het cookie is server-side gewist; terug naar de codestap.
         onCodeInvalid?.(result.error);
+        return;
+      }
+      if (isCode && result.refusal && onRefused) {
+        onRefused(result.refusal);
         return;
       }
       if (isCode && result.step === "session") {
@@ -188,8 +214,8 @@ export function TrialBookingList({
             {isCode
               ? codeFlowEyebrow(codeInfo?.display)
               : isFree
-                ? "Gratis · Openingsperiode"
-                : "Direct een plek"}
+                ? "Gratis proefles"
+                : "Losse les"}
             <span aria-hidden className="w-12 h-px bg-accent" />
           </span>
           <h1 className="font-[family-name:var(--font-playfair)] text-4xl md:text-5xl text-text mb-6 leading-[1.05] tracking-[-0.02em]">
@@ -218,9 +244,12 @@ export function TrialBookingList({
             <p className="text-text-muted text-sm">
               {isFree
                 ? // COPY: confirm met Marlon
-                  "Op dit moment zijn alle gratis proefplekken voor de komende twee weken vergeven. Kies vrij trainen, of laat je gegevens achter via \"Liever gebeld worden\" op de vorige pagina, dan nemen we persoonlijk contact op."
-                : // COPY: confirm with Marlon
-                  "Op dit moment zijn er geen sessies met een vrije plek beschikbaar om als proefles te boeken. Kies liever de optie \"Liever gebeld worden\" op de vorige pagina, dan nemen we persoonlijk contact op."}
+                  "Op dit moment zijn alle gratis proefplekken voor de komende twee weken vergeven. Kies vrij trainen, of laat je gegevens achter via \"Marlon belt je terug\" hieronder, dan nemen we persoonlijk contact op."
+                : isCode
+                  ? // COPY: confirm met Marlon
+                    "Op dit moment zijn er geen lessen met een vrije plek voor je code. Kijk later opnieuw, of neem contact met ons op."
+                  : // COPY: confirm met Marlon
+                    "Op dit moment zijn er geen lessen met een vrije plek. Kijk later opnieuw, of neem contact met ons op."}
             </p>
           </div>
         </ScrollReveal>
@@ -364,7 +393,7 @@ export function TrialBookingList({
                   ? "Bezig..."
                   : isCode || isFree
                     ? "Gratis boeken"
-                    : `Betaal ${formatEuro(Math.round(selected.priceCents / 100))} en boek`}
+                    : `Verder naar betalen · ${formatEuro(Math.round(selected.priceCents / 100))}`}
               </Button>
               <p className="text-text-muted text-xs text-center">
                 {/* COPY: confirm met Marlon */}
@@ -373,7 +402,7 @@ export function TrialBookingList({
                     ? "De les is gratis en je plek staat direct vast."
                     : "Met je proefcode is de les gratis en staat je plek direct vast."
                   : isFree
-                    ? "Tijdens onze openingsperiode is je proefles gratis en staat je plek direct vast. Een gratis proefles per persoon."
+                    ? "Je proefles is gratis en je plek staat direct vast. Een gratis proefles per persoon."
                     : "Je wordt doorgestuurd naar Mollie om veilig te betalen."}
               </p>
             </form>

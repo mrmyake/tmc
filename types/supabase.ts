@@ -4416,6 +4416,7 @@ export type Database = {
       }
       book_opening_trial: {
         Args: {
+          p_campaign_slug?: string
           p_email: string
           p_is_test?: boolean
           p_name: string

@@ -246,9 +246,8 @@ export const BUCKET_BONUS = 1;
 
 export const resultCopy = {
   onSchedule: "Op het rooster",
-  codeLead: "Je eerste les is gratis met code",
+  freeLead: "Je eerste les is gratis. Kies een moment en je plek staat direct vast.",
   bookFree: "Boek je gratis proefles",
-  bookPaid: "Boek je proefles",
   callFirst: "Liever eerst even gebeld worden",
   alsoTitle: "Ook iets voor jou",
   alsoButton: "Bekijk",

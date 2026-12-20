@@ -241,10 +241,12 @@ export function OverContent({ marlonImage, hormoonprofielImage, gallery }: OverC
               Benieuwd geworden?
             </h2>
             <p className="text-text-muted text-lg mb-10 max-w-xl mx-auto">
-              Kom langs voor een vrijblijvende proefles en ervaar zelf wat The
+              {/* COPY: confirm met Marlon */}
+              Kom langs voor een gratis proefles en ervaar zelf wat The
               Movement Club anders maakt.
             </p>
-            <Button href="/proefles">Plan je proefles</Button>
+            {/* COPY: confirm met Marlon */}
+            <Button href="/proefles">Gratis proefles</Button>
           </ScrollReveal>
         </Container>
       </Section>

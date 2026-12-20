@@ -3,9 +3,11 @@ import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isOpeningPeriodActive, type OpeningTrialPeriod } from "./rules";
 
 /**
- * De gratis openingsperiode uit tmc.booking_settings (free_trial_start_at,
- * free_trial_end_at). Eén lezer voor /proefles, /proefles/boeken en
- * /proefles/gratis, zodat de kaarten en de redirects dezelfde klok volgen.
+ * De periode van de gratis proefles uit tmc.booking_settings
+ * (free_trial_start_at, free_trial_end_at). Sinds het besluit van 2026-12-20
+ * is de proefles altijd gratis en is deze periode de noodrem: staat hij
+ * dicht, dan toont /proefles het terugbelformulier. Eén lezer voor de pagina
+ * en de boekingsactie, zodat beide dezelfde klok volgen.
  * Dit is weergave en routering; tmc.book_opening_trial controleert de periode
  * bij het boeken opnieuw. Zonder service-role-env (lokale dev zonder
  * .env.local) nooit actief.

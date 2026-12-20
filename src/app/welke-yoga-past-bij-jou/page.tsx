@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { resolveAttribution } from "@/lib/attribution/params";
 import { QUIZ_PATH } from "@/lib/yoga-test/links";
-import { getYogaSchedule, isYogaCodeActive } from "@/lib/yoga-test/server";
+import { getYogaSchedule } from "@/lib/yoga-test/server";
 import { YogaTest } from "./YogaTest";
 
 // COPY: confirm met Marlon
@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Dynamisch vanwege de attributieparameters in searchParams. Het rooster en
-// de codestatus komen uit een cache van 5 minuten (src/lib/yoga-test/server.ts).
+// Dynamisch vanwege de attributieparameters in searchParams. Het rooster
+// komt uit een cache van 5 minuten (src/lib/yoga-test/server.ts).
 export const dynamic = "force-dynamic";
 
 export default async function WelkeYogaPastBijJouPage(props: {
@@ -32,6 +32,6 @@ export default async function WelkeYogaPastBijJouPage(props: {
   // Advertentie- en campagneparameters van deze pagina reizen mee naar
   // /proefles/*; resolveAttribution leest alleen de URL van de huidige pagina.
   const attribution = resolveAttribution(sp, QUIZ_PATH);
-  const [schedule, codeActive] = await Promise.all([getYogaSchedule(), isYogaCodeActive()]);
-  return <YogaTest schedule={schedule} codeActive={codeActive} attribution={attribution} />;
+  const schedule = await getYogaSchedule();
+  return <YogaTest schedule={schedule} attribution={attribution} />;
 }

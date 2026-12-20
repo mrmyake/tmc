@@ -61,11 +61,11 @@ export function selfCancelMessage(o: SelfCancelOutcome): string {
   if (o.pricePaidCents > 0) {
     if (o.refundRequested) {
       // COPY: confirm met Marlon
-      return "Je proefles is geannuleerd. We storten het betaalde bedrag volledig terug.";
+      return "Je losse les is geannuleerd. We storten het betaalde bedrag volledig terug.";
     }
     if (!o.withinWindow) {
       // COPY: confirm met Marlon
-      return `Je proefles is geannuleerd. Omdat je binnen ${o.windowHours} uur voor de les annuleerde, storten we het bedrag niet terug.`;
+      return `Je losse les is geannuleerd. Omdat je binnen ${o.windowHours} uur voor de les annuleerde, storten we het bedrag niet terug.`;
     }
   }
   return o.codeStillUsable

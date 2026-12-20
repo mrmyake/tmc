@@ -159,7 +159,7 @@ export default async function YogaRoosterPage() {
               <p className="text-text-muted text-base max-w-md mx-auto">
                 {/* COPY: confirm met Marlon */}
                 Er staan de komende twee weken geen yogalessen in het rooster.
-                Plan een proefles, dan kijken we samen naar een moment dat past.
+                Laat je terugbellen via de proeflespagina, dan kijken we samen naar een moment dat past.
               </p>
             </section>
           ) : (

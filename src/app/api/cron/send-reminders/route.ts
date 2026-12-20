@@ -374,6 +374,7 @@ export async function GET(req: Request) {
     cancel_token: string;
     slot_start_at: string | null;
     slot_end_at: string | null;
+    price_paid_cents: number | null;
     session: {
       start_at: string;
       end_at: string;
@@ -387,7 +388,7 @@ export async function GET(req: Request) {
     .from("trial_bookings")
     .select(
       `
-        id, name, email, cancel_token, slot_start_at, slot_end_at,
+        id, name, email, cancel_token, slot_start_at, slot_end_at, price_paid_cents,
         session:class_sessions!inner(
           start_at, end_at, status,
           class_type:class_types(name),
@@ -464,6 +465,8 @@ export async function GET(req: Request) {
         endAt: new Date(times.endAt),
         isSlot: Boolean(row.slot_start_at),
         cancellationWindowHours,
+        // Betaald is een losse les; de proefles is altijd gratis.
+        paid: (row.price_paid_cents ?? 0) > 0,
       });
 
       trialSent++;

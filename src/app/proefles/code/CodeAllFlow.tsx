@@ -16,12 +16,13 @@ import {
 import { TrialBookingList } from "../boeken/TrialBookingList";
 import { VisitorSlotPicker } from "./VisitorSlotPicker";
 import type { CodeSoort } from "./CodeFlow";
+import type { TrialRefusal } from "@/lib/opening-trial/rules";
 
 /**
  * Stap 2 van de codeflow voor een code met scope all: de bezoeker kiest zelf
  * een groepsles of een uur vrij trainen. Zonder keuze (geen of een onbekende
  * ?soort=) twee gelijkwaardige kaarten, geen stille default (zelfde principe
- * als ProeflesChoice). Na de keuze dezelfde tab-nav als OpeningTrialFlow om
+ * als de keuzekaarten van 30-09-2026). Na de keuze dezelfde tab-nav als FreeTrialFlow om
  * te wisselen, en daaronder de hergebruikte sessielijst (mode "code",
  * embedded) of slotkiezer (variant "code", embedded). De keuze staat in de
  * URL, zodat de dagstrip van de slotkiezer hem vasthoudt en de server de
@@ -35,8 +36,11 @@ export function CodeAllFlow({
   slotData,
   onChangeCode,
   onCodeInvalid,
+  onRefused,
   attribution = {},
 }: {
+  /** Deze persoon krijgt geen gratis proefles: de pagina toont het weigerscherm. */
+  onRefused?: (refusal: TrialRefusal) => void;
   /** De ingevoerde code, of in de actieflow alleen de aanbodnaam (nooit de code). */
   display: CodeDisplay;
   soort: CodeSoort | null;
@@ -174,6 +178,7 @@ export function CodeAllFlow({
             embedded
             codeInfo={{ display, scope: "all", onChangeCode }}
             onCodeInvalid={onCodeInvalid}
+            onRefused={onRefused}
             attribution={attribution}
           />
         ) : slotData ? (
@@ -185,6 +190,7 @@ export function CodeAllFlow({
             embedded
             onChangeCode={onChangeCode}
             onCodeInvalid={onCodeInvalid}
+            onRefused={onRefused}
             attribution={attribution}
           />
         ) : null}

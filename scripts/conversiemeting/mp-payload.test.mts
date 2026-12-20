@@ -11,6 +11,7 @@ import {
   sanitizeGaSessionId,
   trialCodeParam,
   trialTypeForSource,
+  trialEventNameForSource,
 } from "../../src/lib/ga-mp/core.ts";
 import { dropInSlugForPillar, trialValueSlugForPillar } from "../../src/lib/trial-pricing.ts";
 
@@ -109,7 +110,7 @@ test("is_test: in productie nooit, buiten productie wel en dan als intern verkee
   assert.equal(preview.events[0].params.debug_mode, true);
 });
 
-test("trial_booked paid: volledige payload, value is het Mollie-bedrag, geen code", () => {
+test("single_class_booked (paid): volledige payload, value is het Mollie-bedrag, geen code en geen trial_type", () => {
   const payload = buildTrialBookedPayload({
     ...trialBase,
     // Een code op een betaalde boeking mag nooit meegaan.
@@ -120,10 +121,9 @@ test("trial_booked paid: volledige payload, value is het Mollie-bedrag, geen cod
     consent: { ad_user_data: "GRANTED", ad_personalization: "DENIED" },
     events: [
       {
-        name: "trial_booked",
+        name: "single_class_booked",
         params: {
           session_id: "1700000001",
-          trial_type: "paid",
           pillar: "yoga_mobility",
           transaction_id: TRIAL_ID,
           currency: "EUR",
@@ -140,6 +140,13 @@ test("trial_type volgt de bron: paid, code, opening wordt free", () => {
   assert.equal(trialTypeForSource("opening"), "free");
   assert.equal(trialTypeForSource("iets"), null);
   assert.equal(buildTrialBookedPayload({ ...trialBase, source: "iets" }), null);
+  // De eventnaam volgt de bron: alleen code en gratis zijn trial_booked.
+  assert.equal(trialEventNameForSource("paid"), "single_class_booked");
+  assert.equal(trialEventNameForSource("code"), "trial_booked");
+  assert.equal(trialEventNameForSource("opening"), "trial_booked");
+  assert.equal(trialEventNameForSource("iets"), null);
+  assert.equal(buildTrialBookedPayload({ ...trialBase, source: "opening" })!.events[0].name, "trial_booked");
+  assert.equal(buildTrialBookedPayload({ ...trialBase, source: "code" })!.events[0].name, "trial_booked");
   assert.equal(
     buildTrialBookedPayload({ ...trialBase, source: "opening" })!.events[0].params.trial_type,
     "free",

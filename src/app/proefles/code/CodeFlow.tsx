@@ -11,6 +11,8 @@ import { CodeAllFlow } from "./CodeAllFlow";
 import { VisitorSlotPicker } from "./VisitorSlotPicker";
 import type { AttributionParams } from "@/lib/attribution/params";
 import { codeDisplayKey, type CodeDisplay } from "../_components/CodeInfoBanner";
+import { TrialRefusal } from "../_components/TrialRefusal";
+import type { TrialRefusal as TrialRefusalKind } from "@/lib/opening-trial/rules";
 
 /**
  * De codeflow: eerst de codestap, na een door de server geldig bevonden code
@@ -42,7 +44,10 @@ export function CodeFlow({
   initialCode = "",
   attribution = {},
   preselectedSessionId = null,
+  singleClassPriceLabel = null,
 }: {
+  /** Prijs van een losse les uit tmc.catalogue, al opgemaakt; alleen voor het weigerscherm. */
+  singleClassPriceLabel?: string | null;
   options: TrialSessionOption[];
   /** Alleen bij scope vrij trainen (of all met soort vrij): dagstrip en kwartieren voor de slotkiezer. */
   slotData: VisitorSlotData | null;
@@ -64,10 +69,24 @@ export function CodeFlow({
   // Bewust een andere code invoeren, of de code bleek bij het boeken
   // ongeldig: terug naar de codestap, ook al is er nog een scope.
   const [forceEntry, setForceEntry] = useState(false);
+  // De RPC weigerde deze persoon (al lid, of de code al gebruikt): het
+  // weigerscherm met de weg naar de losse les (besluit 2026-12-20).
+  const [refusal, setRefusal] = useState<TrialRefusalKind | null>(null);
+
+  if (refusal) {
+    return (
+      <TrialRefusal
+        variant={refusal}
+        singleClassPriceLabel={singleClassPriceLabel}
+        attribution={attribution}
+      />
+    );
+  }
 
   if (!scope || !display || forceEntry) {
     return (
       <CodeEntry
+        attribution={attribution}
         initialCode={initialCode}
         initialMessage={message}
         finishing={refreshing}
@@ -98,6 +117,7 @@ export function CodeFlow({
         slotData={slotData}
         onChangeCode={() => setForceEntry(true)}
         onCodeInvalid={invalid}
+        onRefused={setRefusal}
         attribution={attribution}
       />
     );
@@ -112,6 +132,7 @@ export function CodeFlow({
         scope={scope}
         onChangeCode={() => setForceEntry(true)}
         onCodeInvalid={invalid}
+        onRefused={setRefusal}
         attribution={attribution}
       />
     );
@@ -125,6 +146,7 @@ export function CodeFlow({
       mode="code"
       codeInfo={{ display, scope, onChangeCode: () => setForceEntry(true) }}
       onCodeInvalid={invalid}
+      onRefused={setRefusal}
       attribution={attribution}
       initialSelectedId={preselectedSessionId}
     />

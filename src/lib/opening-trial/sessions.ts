@@ -10,7 +10,7 @@ import { openingSpotsLeft } from "./rules";
 
 /**
  * De groepslessen die nu als gratis proefles te boeken zijn: dezelfde lijst
- * als de betaalde en de codeflow (komende 14 dagen, pillars yoga_mobility,
+ * als de losse les en de codeflow (komende 14 dagen, pillars yoga_mobility,
  * kettlebell, kids, senior, met een vrije plek), beperkt tot lessen waar het
  * openingsquotum van 4 nog niet vol is. `spotsAvailable` wordt het aantal
  * gratis plekken dat nog over is (het kleinste van capaciteit en quotum), zodat
@@ -18,8 +18,13 @@ import { openingSpotsLeft } from "./rules";
  * (trialBookingMode): preview telt testrijen, productie echte rijen.
  * Weergave; de RPC telt opnieuw onder de sessielock.
  */
-export async function getOpeningTrialSessionOptions(): Promise<TrialSessionOption[]> {
-  const options = await getTrialSessionOptions({ withPrices: false });
+export async function getOpeningTrialSessionOptions(
+  pillar?: string | null,
+): Promise<TrialSessionOption[]> {
+  // `pillar`: het pijlerfilter van een actiepagina (?actie= op /proefles).
+  // Alleen weergave: de RPC kent geen filter en boekt elke toegestane les.
+  const all = await getTrialSessionOptions({ withPrices: false });
+  const options = pillar ? all.filter((o) => o.pillar === pillar) : all;
   if (options.length === 0 || !isAdminConfigured()) return [];
 
   const admin = createAdminClient();

@@ -183,8 +183,8 @@ export async function POST(request: Request) {
           },
         });
         await sendNotification(
-          "Proefles betaald na annulering",
-          `Betaling ${payment.id} kwam binnen voor proefles-boeking ${trial.id}, maar die was al geannuleerd. Niets automatisch gedaan: controleer de plek en beslis over terugbetaling.`,
+          "Losse les betaald na annulering",
+          `Betaling ${payment.id} kwam binnen voor losse les ${trial.id}, maar die was al geannuleerd. Niets automatisch gedaan: controleer de plek en beslis over terugbetaling.`,
           "rotating_light",
           { test: isTrialNotificationTest(trial.is_test, trial.email) },
         );
@@ -242,8 +242,8 @@ export async function POST(request: Request) {
       // bevestiging sturen.
       if (await cancelIfSessionCancelled(trial)) {
         await sendNotification(
-          "Proefles betaald op geannuleerde sessie",
-          `Proefles-boeking ${trial.id} kwam binnen op een geannuleerde sessie en is direct geannuleerd met terugbetaling.`,
+          "Losse les betaald op geannuleerde sessie",
+          `Losse les ${trial.id} kwam binnen op een geannuleerde sessie en is direct geannuleerd met terugbetaling.`,
           "warning",
           { test: isTrialNotificationTest(trial.is_test, trial.email) },
         );
@@ -251,7 +251,7 @@ export async function POST(request: Request) {
       }
 
       // Conversiemeting (spec-conversiemeting.md): server-side GA4
-      // trial_booked. De rijtelling van de update hierboven is het
+      // single_class_booked (een betaalde boeking is een losse les). De rijtelling van de update hierboven is het
       // exactly-once-signaal; pas na de controle op een geannuleerde sessie,
       // want een direct geannuleerde boeking is geen conversie. value is het
       // bedrag dat Mollie verwerkte. Na de respons via after(), daarbinnen
@@ -267,7 +267,7 @@ export async function POST(request: Request) {
       const signup = signupContext
         ? buildSignupNotification({
             // COPY: confirm met Marlon
-            what: "Proefles geboekt",
+            what: "Losse les geboekt",
             name: trial.name,
             lesson: signupContext.lesson,
             startAt: signupContext.startAt,
@@ -278,9 +278,9 @@ export async function POST(request: Request) {
           })
         : null;
       await sendNotification(
-        signup?.title ?? "Nieuwe proefles-boeking!",
+        signup?.title ?? "Nieuwe losse les geboekt!",
         signup?.message ??
-          `Proefles-boeking ${trial.id} is betaald. Zie de sessie in het admin-rooster.`,
+          `Losse les ${trial.id} is betaald. Zie de sessie in het admin-rooster.`,
         "muscle,fire",
         { test: isTrialNotificationTest(trial.is_test, trial.email) },
       );

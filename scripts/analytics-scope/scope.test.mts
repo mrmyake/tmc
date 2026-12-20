@@ -15,7 +15,7 @@ import {
 const MEASURED = [
   "/", "/over", "/aanbod", "/prijzen", "/rooster", "/contact", "/proefles",
   "/proefles/boeken", "/proefles/boeken/bedankt", "/proefles/code",
-  "/proefles/gratis", "/actie/google-kettlebell", "/welke-yoga-past-bij-jou", "/yoga", "/yoga/hatha",
+  "/proefles/gratis", "/losse-les", "/actie/google-kettlebell", "/welke-yoga-past-bij-jou", "/yoga", "/yoga/hatha",
   "/yoga/docenten/anna", "/12-weken-programma", "/12-weken-programma/intake",
   "/huisregels", "/voorwaarden", "/privacybeleid", "/abonnement", "/kopen",
 ];
@@ -24,7 +24,7 @@ const NOT_MEASURED = [
   "/kiosk/paneel", "/checkin", "/studio", "/studio/structure", "/login",
   "/auth/callback", "/factuur/betalen/abc", "/betaal/abc",
   "/proefles/annuleren/abc", "/proefles/annuleren", "/onbegeleide-toegang",
-  "/early-member", "/intake", "/onbekend", "/proefles-extra", "/over-ons",
+  "/early-member", "/intake", "/onbekend", "/proefles-extra", "/losse-les-extra", "/over-ons",
   "", null, undefined,
 ];
 

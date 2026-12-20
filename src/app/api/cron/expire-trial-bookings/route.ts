@@ -255,7 +255,7 @@ export async function GET(req: Request) {
       const signup = signupContext
         ? buildSignupNotification({
             // COPY: confirm met Marlon
-            what: "Proefles geboekt",
+            what: "Losse les geboekt",
             name: trial.name,
             lesson: signupContext.lesson,
             startAt: signupContext.startAt,
@@ -266,9 +266,9 @@ export async function GET(req: Request) {
           })
         : null;
       await sendNotification(
-        signup?.title ?? "Nieuwe proefles-boeking!",
+        signup?.title ?? "Nieuwe losse les geboekt!",
         signup?.message ??
-          `Proefles-boeking ${trial.id} is betaald (via reconciliatie). Zie de sessie in het admin-rooster.`,
+          `Losse les ${trial.id} is betaald (via reconciliatie). Zie de sessie in het admin-rooster.`,
         "muscle,fire",
         { test: isTrialNotificationTest(trial.is_test, trial.email) },
       );

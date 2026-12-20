@@ -116,7 +116,8 @@ export function Hero({ settings, heroImage }: HeroProps) {
           style={{ animationDelay: "0.7s" }}
           className="tmc-fade-up flex flex-col sm:flex-row items-center justify-center gap-4"
         >
-          <Button href="/proefles">Plan je proefles</Button>
+          {/* COPY: confirm met Marlon */}
+          <Button href="/proefles">Gratis proefles</Button>
         </div>
       </Container>
 

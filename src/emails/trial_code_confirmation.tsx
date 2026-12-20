@@ -24,9 +24,10 @@ export interface TrialCodeConfirmationProps {
    */
   variant?: "group" | "vrij_trainen";
   /**
-   * Hoe de proefles is ontstaan (trial_bookings.source). "opening" voegt de
-   * regel toe dat de proefles gratis is dankzij de openingsperiode; "paid" en
-   * "code" houden de bestaande tekst.
+   * Hoe de boeking is ontstaan (trial_bookings.source). "paid" is sinds
+   * 2026-12-20 een losse les en heet in deze mail ook zo; "opening" (de
+   * gratis proefles) voegt de regel toe dat de proefles gratis is; "code"
+   * houdt de bestaande tekst.
    */
   source?: "paid" | "code" | "opening";
 }
@@ -53,8 +54,12 @@ export default function TrialCodeConfirmation({
   variant = "group",
   source = "code",
 }: TrialCodeConfirmationProps) {
+  // Een betaalde boeking is een losse les; de proefles is altijd gratis
+  // (besluit 2026-12-20). COPY: confirm met Marlon
+  const paid = source === "paid";
+  const noun = paid ? "losse les" : "proefles";
   return (
-    <EmailLayout preview={`Je proefles staat vast: ${className} · ${whenLabel}`}>
+    <EmailLayout preview={`Je ${noun} staat vast: ${className} · ${whenLabel}`}>
       <Text
         style={{
           color: emailTokens.CHAMPAGNE,
@@ -64,7 +69,8 @@ export default function TrialCodeConfirmation({
           margin: "0 0 16px 0",
         }}
       >
-        Proefles bevestigd
+        {/* COPY: confirm met Marlon */}
+        {paid ? "Losse les bevestigd" : "Proefles bevestigd"}
       </Text>
       <Heading
         as="h1"
@@ -82,7 +88,8 @@ export default function TrialCodeConfirmation({
       </Heading>
 
       <Text style={{ color: emailTokens.STONE_100, margin: "0 0 20px 0" }}>
-        Je proefles staat gepland: {className} met {trainerName}, {whenLabel}.
+        {/* COPY: confirm met Marlon */}
+        Je {noun} staat gepland: {className} met {trainerName}, {whenLabel}.
       </Text>
 
       {priceLabel && (
@@ -94,9 +101,8 @@ export default function TrialCodeConfirmation({
       {source === "opening" && (
         <Text style={{ color: emailTokens.STONE_100, margin: "0 0 20px 0" }}>
           {/* COPY: confirm met Marlon */}
-          Deze proefles is gratis: ons cadeau in de openingsperiode van The
-          Movement Club. Kom je niet en annuleer je niet op tijd, dan vervalt
-          je gratis proefles.
+          Deze proefles is gratis. Kom je niet en annuleer je niet op tijd,
+          dan vervalt je gratis proefles.
         </Text>
       )}
 
@@ -127,7 +133,8 @@ export default function TrialCodeConfirmation({
           textDecoration: "underline",
         }}
       >
-        Annuleer je proefles
+        {/* COPY: confirm met Marlon */}
+        Annuleer je {noun}
       </Button>
 
       <Text

@@ -6,13 +6,17 @@
 # kiosk via de preview). Alleen tegen een LOKALE database (supabase db start in
 # de worktree), nooit tegen productie.
 #
-# Gebruik: scripts/test-opening-trial-db.sh <supabase_db_container>
+# Gebruik: scripts/test-opening-trial-db.sh <supabase_db_container> [database]
+# De database is standaard "postgres"; een tweede argument kiest een eigen
+# testdatabase in dezelfde container, zodat een draaiende lokale stack
+# ongemoeid blijft.
 #
 # Alles gebeurt in een transactie die wordt teruggerold; er blijft niets staan.
 set -euo pipefail
 
 C="${1:?geef de naam van de lokale db-container}"
-OUT=$(docker exec -i "$C" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt <<'SQL'
+DB="${2:-postgres}"
+OUT=$(docker exec -i "$C" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 -qAt <<'SQL'
 begin;
 
 insert into tmc.class_pillars (code, name_nl, age_category, display_order) values
@@ -178,8 +182,15 @@ select pg_temp.check_('f einde na start afgedwongen', pg_temp.fails($q$update tm
 -- g. Geen directe route voor anon en authenticated.
 select pg_temp.check_('g anon kan trial_bookings niet lezen', pg_temp.as_role('anon', 'select count(*) from tmc.trial_bookings') = '42501');
 select pg_temp.check_('g anon kan niet inserten', pg_temp.as_role('anon', $q$insert into tmc.trial_bookings (session_id, name, email, phone, price_paid_cents, status, source, phone_e164) values ('d8000000-0000-4000-8000-000000000001', 'x', 'x@test.invalid', '+31611111199', 0, 'paid', 'opening', '+31611111199')$q$) = '42501');
-select pg_temp.check_('g anon kan de RPC niet aanroepen', pg_temp.as_role('anon', $q$select tmc.book_opening_trial('d8000000-0000-4000-8000-000000000001', 'x', 'x@test.invalid', '+31611111199')$q$) = '42501');
-select pg_temp.check_('g authenticated kan de RPC niet aanroepen', pg_temp.as_role('authenticated', $q$select tmc.book_opening_trial('d8000000-0000-4000-8000-000000000001', 'x', 'x@test.invalid', '+31611111199')$q$) = '42501');
+-- Het EXECUTE-recht via has_function_privilege, niet met een echte aanroep:
+-- de lokale Postgres 17-container crasht (signal 11) als anon een geweigerde
+-- SECURITY DEFINER-functie aanroept binnen een exception-handler.
+select pg_temp.check_('g anon kan de RPC niet aanroepen', not has_function_privilege('anon', 'tmc.book_opening_trial(uuid, text, text, text, boolean, timestamptz, text)', 'execute'));
+select pg_temp.check_('g authenticated kan de RPC niet aanroepen', not has_function_privilege('authenticated', 'tmc.book_opening_trial(uuid, text, text, text, boolean, timestamptz, text)', 'execute'));
+select pg_temp.check_('g PUBLIC heeft geen EXECUTE op de RPC',
+  not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(p.proacl) a
+              where n.nspname = 'tmc' and p.proname = 'book_opening_trial' and a.grantee = 0 and a.privilege_type = 'EXECUTE')
+  and (select proacl is not null from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'tmc' and p.proname = 'book_opening_trial'));
 select pg_temp.check_('g authenticated kan trial_bookings niet lezen', pg_temp.as_role('authenticated', 'select count(*) from tmc.trial_bookings') = '42501');
 select pg_temp.check_('g anon kan de pogingenteller niet lezen', pg_temp.as_role('anon', 'select count(*) from tmc.opening_trial_attempts') = '42501');
 select pg_temp.check_('g service_role mag de RPC wel', pg_temp.as_role('service_role', $q$select tmc.book_opening_trial('00000000-0000-0000-0000-000000000000', 'x', 'svc@test.invalid', '+31611111198')$q$) = 'geen fout');
@@ -219,6 +230,63 @@ select pg_temp.check_('unieke index: zelfde nummer, ander adres geweigerd', pg_t
 select pg_temp.check_('rate limit: 10 pogingen toegestaan, 11e geweigerd',
   (select bool_and((tmc.register_opening_trial_attempt('203.0.113.7') ->> 'allowed')::boolean) from generate_series(1, 10))
   and not (tmc.register_opening_trial_attempt('203.0.113.7') ->> 'allowed')::boolean);
+
+-- j. Actiepagina: p_campaign_slug (migratie 20261220120000). Een geldige slug
+-- komt in action_page; een onbekende, inactieve of verlopen slug weigert de
+-- boeking niet en wordt niet opgeslagen. De slug hangt hier niet aan de code:
+-- een actiepagina blijft werken als de gekoppelde code is ingetrokken.
+insert into tmc.class_sessions (id, class_type_id, trainer_id, pillar, age_category, start_at, end_at, capacity, status, occurrence_start_at) values
+  ('d8000000-0000-4000-8000-000000000007', 'c8000000-0000-4000-8000-000000000002', 'b8000000-0000-4000-8000-000000000001', 'yoga_mobility', 'adult',
+   now() + interval '8 days', now() + interval '8 days 1 hour', 10, 'scheduled', now() + interval '8 days'),
+  ('d8000000-0000-4000-8000-000000000008', 'c8000000-0000-4000-8000-000000000002', 'b8000000-0000-4000-8000-000000000001', 'yoga_mobility', 'adult',
+   now() + interval '7 days', now() + interval '7 days 1 hour', 10, 'scheduled', now() + interval '7 days');
+insert into tmc.trial_codes (code, label, max_uses, scope, created_by, revoked_at, revoked_by) values
+  ('OTWEG', 'ot ingetrokken', null, 'group', 'a8000000-0000-4000-8000-000000000003', now(), 'a8000000-0000-4000-8000-000000000003');
+insert into tmc.campaign_landings (slug, trial_code_id, source, pillar_filter, active, valid_through) values
+  ('ot-geldig', (select id from tmc.trial_codes where code = 'OTGROEP'), 'google', 'yoga_mobility', true, null),
+  ('ot-vandaag', (select id from tmc.trial_codes where code = 'OTGROEP'), 'meta', null, true, (now() at time zone 'Europe/Amsterdam')::date),
+  ('ot-inactief', (select id from tmc.trial_codes where code = 'OTGROEP'), 'google', null, false, null),
+  ('ot-verlopen', (select id from tmc.trial_codes where code = 'OTGROEP'), 'flyer', null, true, (now() at time zone 'Europe/Amsterdam')::date - 1),
+  ('ot-code-weg', (select id from tmc.trial_codes where code = 'OTWEG'), 'other', null, true, null);
+-- Uitkomst van de RPC met een slug: 'ok:<action_page of null>' of de reden.
+create function pg_temp.book_slug(sid text, nm text, em text, ph text, slug text) returns text language plpgsql as
+$$ declare r jsonb; begin
+  r := tmc.book_opening_trial(sid::uuid, nm, em, ph, false, null, slug);
+  if (r ->> 'ok')::boolean then return 'ok:' || coalesce(r ->> 'action_page', 'null'); end if;
+  return coalesce(r ->> 'reason', 'geen reden');
+end $$;
+create function pg_temp.page_of(em text) returns text language sql as
+$$ select coalesce((select action_page from tmc.trial_bookings where email = em and source = 'opening' and status = 'paid'), 'null') $$;
+
+select pg_temp.check_('j1 geldige slug: geboekt en teruggegeven', pg_temp.book_slug('d8000000-0000-4000-8000-000000000007', 'J1', 'j1@test.invalid', '+31611111301', 'ot-geldig') = 'ok:ot-geldig');
+select pg_temp.check_('j1 slug staat op de rij', pg_temp.page_of('j1@test.invalid') = 'ot-geldig');
+select pg_temp.check_('j1 slug staat in het event trial_booking.created',
+  exists (select 1 from tmc.events where type = 'trial_booking.created' and payload ->> 'action_page' = 'ot-geldig'
+          and subject_id = (select id from tmc.trial_bookings where email = 'j1@test.invalid')));
+select pg_temp.check_('j1 rij blijft een gewone gratis boeking (source opening, prijs 0, geen code)',
+  exists (select 1 from tmc.trial_bookings where email = 'j1@test.invalid' and source = 'opening' and status = 'paid'
+          and price_paid_cents = 0 and trial_code_id is null));
+select pg_temp.check_('j2 valid_through vandaag telt nog mee', pg_temp.book_slug('d8000000-0000-4000-8000-000000000007', 'J2', 'j2@test.invalid', '+31611111302', 'ot-vandaag') = 'ok:ot-vandaag');
+select pg_temp.check_('j3 slug met spaties eromheen wordt getrimd', pg_temp.book_slug('d8000000-0000-4000-8000-000000000007', 'J3', 'j3@test.invalid', '+31611111303', '  ot-geldig ') = 'ok:ot-geldig');
+select pg_temp.check_('j4 actiepagina van een ingetrokken code blijft werken', pg_temp.book_slug('d8000000-0000-4000-8000-000000000007', 'J4', 'j4@test.invalid', '+31611111304', 'ot-code-weg') = 'ok:ot-code-weg');
+select pg_temp.check_('j5 onbekende slug: geboekt, niet opgeslagen', pg_temp.book_slug('d8000000-0000-4000-8000-000000000008', 'J5', 'j5@test.invalid', '+31611111305', 'bestaat-niet') = 'ok:null' and pg_temp.page_of('j5@test.invalid') = 'null');
+select pg_temp.check_('j6 inactieve slug: geboekt, niet opgeslagen', pg_temp.book_slug('d8000000-0000-4000-8000-000000000008', 'J6', 'j6@test.invalid', '+31611111306', 'ot-inactief') = 'ok:null' and pg_temp.page_of('j6@test.invalid') = 'null');
+select pg_temp.check_('j7 verlopen slug: geboekt, niet opgeslagen', pg_temp.book_slug('d8000000-0000-4000-8000-000000000008', 'J7', 'j7@test.invalid', '+31611111307', 'ot-verlopen') = 'ok:null' and pg_temp.page_of('j7@test.invalid') = 'null');
+select pg_temp.check_('j8 rommel als slug (te lang, hoofdletters, tekens) geeft geen fout', pg_temp.book_slug('d8000000-0000-4000-8000-000000000008', 'J8', 'j8@test.invalid', '+31611111308', repeat('X y!', 40)) = 'ok:null');
+-- Zonder vrije plek op S7 en S8 (quotum 4): de weigerredenen zijn ongewijzigd, met en zonder slug.
+select pg_temp.check_('j9 quotum blijft gelden met een slug', pg_temp.book_slug('d8000000-0000-4000-8000-000000000007', 'J9', 'j9@test.invalid', '+31611111309', 'ot-geldig') = 'trial_quota_full');
+select pg_temp.check_('j9 een-per-persoon blijft gelden met een slug', pg_temp.book_slug('d8000000-0000-4000-8000-000000000006', 'J1', 'j1@test.invalid', '+31611111301', 'ot-geldig') = 'already_used');
+select pg_temp.check_('j9 bestaande klant blijft geweigerd met een slug', pg_temp.book_slug('d8000000-0000-4000-8000-000000000006', 'Ot1', 'ot-1@test.invalid', '+31611111391', 'ot-geldig') = 'already_customer');
+select pg_temp.check_('j10 lege slug en null: geen action_page', pg_temp.book_slug('d8000000-0000-4000-8000-000000000006', 'J10', 'j10@test.invalid', '+31611111310', '') = 'ok:null');
+select pg_temp.check_('j10 aanroep zonder de parameter (zes argumenten) werkt en laat action_page leeg', not exists (select 1 from tmc.trial_bookings where email = 'a@test.invalid' and action_page is not null));
+select pg_temp.check_('j11 precies een overload, zeven parameters waarvan drie met default',
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'tmc' and p.proname = 'book_opening_trial') = 1
+  and (select pronargs = 7 and pronargdefaults = 3 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'tmc' and p.proname = 'book_opening_trial'));
+select pg_temp.check_('j11 grants op de nieuwe signatuur: alleen service_role',
+  not has_function_privilege('anon', 'tmc.book_opening_trial(uuid, text, text, text, boolean, timestamptz, text)', 'execute')
+  and not has_function_privilege('authenticated', 'tmc.book_opening_trial(uuid, text, text, text, boolean, timestamptz, text)', 'execute')
+  and has_function_privilege('service_role', 'tmc.book_opening_trial(uuid, text, text, text, boolean, timestamptz, text)', 'execute'));
+select pg_temp.check_('j11 service_role met benoemde parameter', pg_temp.as_role('service_role', $q$select tmc.book_opening_trial(p_session_id => '00000000-0000-0000-0000-000000000000', p_name => 'x', p_email => 'svc2@test.invalid', p_phone_e164 => '+31611111197', p_campaign_slug => 'ot-geldig')$q$) = 'geen fout');
 
 rollback;
 SQL

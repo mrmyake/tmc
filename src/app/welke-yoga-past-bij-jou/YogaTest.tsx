@@ -23,7 +23,7 @@ import {
   yogaQuiz,
   type OutcomeKey,
 } from "@/lib/yoga-test/config";
-import { callPath, codeBookingPath, paidBookingPath } from "@/lib/yoga-test/links";
+import { callPath, trialBookingPath } from "@/lib/yoga-test/links";
 import {
   chosenBucket,
   formatSlot,
@@ -67,11 +67,9 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 
 export function YogaTest({
   schedule,
-  codeActive,
   attribution,
 }: {
   schedule: ScheduleByOutcome;
-  codeActive: boolean;
   attribution: AttributionParams;
 }) {
   const [view, setView] = useState<View>("start");
@@ -162,7 +160,6 @@ export function YogaTest({
             shownKey={shownKey}
             onShow={setShownKey}
             schedule={schedule}
-            codeActive={codeActive}
             attribution={attribution}
             onRestart={restart}
           />
@@ -295,7 +292,6 @@ function ResultView({
   shownKey,
   onShow,
   schedule,
-  codeActive,
   attribution,
   onRestart,
 }: {
@@ -304,7 +300,6 @@ function ResultView({
   shownKey: OutcomeKey | null;
   onShow: (key: OutcomeKey | null) => void;
   schedule: ScheduleByOutcome;
-  codeActive: boolean;
   attribution: AttributionParams;
   onRestart: () => void;
 }) {
@@ -338,9 +333,9 @@ function ResultView({
   const slots = sortSlots(schedule[key]);
   const alsoSlots = alsoKey ? sortSlots(schedule[alsoKey]) : [];
 
-  const bookHref = codeActive
-    ? codeBookingPath(outcome.classTypeId, bucket, attribution)
-    : paidBookingPath(outcome.classTypeId, bucket, attribution);
+  // De proefles is altijd gratis (besluit 2026-12-20): direct naar /proefles
+  // met de les voorgeselecteerd, zonder code en zonder tussenstap.
+  const bookHref = trialBookingPath(outcome.classTypeId, bucket, attribution);
 
   return (
     <div className="space-y-10">
@@ -395,26 +390,19 @@ function ResultView({
         </p>
       )}
 
-      {codeActive && (
-        <div className="border border-dashed border-accent/70 p-6 text-center rounded-[8px]">
-          <p className="text-text-muted text-sm mb-2">
-            {/* COPY: confirm met Marlon */}
-            {resultCopy.codeLead}
-          </p>
-          <p className="font-[family-name:var(--font-playfair)] text-3xl tracking-[0.14em] text-accent">
-            {yogaQuiz.trialCode}
-          </p>
-        </div>
-      )}
+      <p className="border border-dashed border-accent/70 p-6 text-center rounded-[8px] text-text">
+        {/* COPY: confirm met Marlon */}
+        {resultCopy.freeLead}
+      </p>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <a
           href={bookHref}
-          onClick={() => trackYogaTestBookClick(key, codeActive ? "code" : "betaald")}
+          onClick={() => trackYogaTestBookClick(key, "gratis")}
           className={primaryLink}
         >
           {/* COPY: confirm met Marlon */}
-          {codeActive ? resultCopy.bookFree : resultCopy.bookPaid}
+          {resultCopy.bookFree}
         </a>
         <a
           href={callPath(attribution)}

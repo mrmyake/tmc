@@ -125,7 +125,7 @@ export async function sendTrialBookingConfirmationEmail(trial: {
       to: trial.email,
       toName: firstName,
       // COPY: confirm met Marlon
-      subject: `Je proefles staat vast: ${isSlot ? "Vrij trainen" : className} · ${whenLabel}`,
+      subject: `Je ${source === "paid" ? "losse les" : "proefles"} staat vast: ${isSlot ? "Vrij trainen" : className} · ${whenLabel}`,
       react: TrialCodeConfirmation({
         firstName,
         // COPY: confirm met Marlon
@@ -168,6 +168,8 @@ export async function sendTrialBookingReminderEmail(args: {
   endAt: Date;
   isSlot: boolean;
   cancellationWindowHours: number;
+  /** Betaalde boeking (price_paid_cents > 0): een losse les, geen proefles. */
+  paid?: boolean;
 }): Promise<boolean> {
   try {
     const firstName = args.name.split(" ")[0] ?? "";
@@ -178,7 +180,7 @@ export async function sendTrialBookingReminderEmail(args: {
       to: args.email,
       toName: firstName,
       // COPY: confirm met Marlon
-      subject: `Morgen: je proefles ${className}`,
+      subject: `Morgen: je ${args.paid ? "losse les" : "proefles"} ${className}`,
       react: TrialBookingReminder({
         firstName,
         className,
@@ -188,6 +190,7 @@ export async function sendTrialBookingReminderEmail(args: {
         cancelUrl: `${siteUrl()}/proefles/annuleren/${args.cancelToken}`,
         cancellationWindowHours: args.cancellationWindowHours,
         variant: args.isSlot ? "vrij_trainen" : "group",
+        paid: args.paid === true,
       }),
     });
   } catch (err) {
@@ -214,7 +217,7 @@ export async function sendTrialBookingCancelledEmail(args: {
       .from("trial_bookings")
       .select(
         `
-          id, name, email, trial_code_id,
+          id, name, email, trial_code_id, price_paid_cents,
           session:class_sessions(start_at, end_at, class_type:class_types(name)),
           trial_code:trial_codes!trial_bookings_trial_code_id_fkey(revoked_at, max_uses, uses_count)
         `,
@@ -248,6 +251,8 @@ export async function sendTrialBookingCancelledEmail(args: {
     );
 
     const firstName = trial.name.split(" ")[0] ?? "";
+    // Betaald is een losse les; de proefles is altijd gratis (besluit 2026-12-20).
+    const paid = (trial.price_paid_cents ?? 0) > 0;
     const refundAmountLabel =
       args.refundAmountCents && args.refundAmountCents > 0
         ? (args.refundAmountCents / 100).toFixed(2).replace(".", ",")
@@ -257,7 +262,7 @@ export async function sendTrialBookingCancelledEmail(args: {
       to: trial.email,
       toName: firstName,
       // COPY: confirm met Marlon
-      subject: `Proefles geannuleerd: ${className} · ${whenLabel}`,
+      subject: `${paid ? "Losse les" : "Proefles"} geannuleerd: ${className} · ${whenLabel}`,
       react: TrialBookingCancelledByStudio({
         firstName,
         className,
@@ -266,6 +271,7 @@ export async function sendTrialBookingCancelledEmail(args: {
         refundAmountLabel,
         codeReusable,
         siteUrl: siteUrl(),
+        paid,
       }),
     });
   } catch (err) {

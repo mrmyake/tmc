@@ -102,7 +102,7 @@ async function markFailed(refundId: string, message: string, ctx: { amountCents:
     ? `${siteUrl()}/app/admin/sessies/${ctx.sessionId}`
     : `${siteUrl()}/app/admin/rooster`;
   await sendNotification(
-    "Terugbetaling proefles mislukt",
+    "Terugbetaling losse les mislukt",
     `Refund van EUR ${eurosFromCents(ctx.amountCents)} is niet bij Mollie aangekomen. Opnieuw proberen via ${link}`,
     "warning,money_with_wings",
     { test: ctx.isTest },
@@ -197,7 +197,7 @@ export async function processPaymentRefund(refundId: string): Promise<ProcessRef
       amount: { currency: "EUR", value: eurosFromCents(decision.amountCents) },
       // COPY: confirm met Marlon
       description: row.trial_booking_id
-        ? "The Movement Club | Proefles geannuleerd"
+        ? "The Movement Club | Losse les geannuleerd"
         : "The Movement Club | Terugbetaling dubbele betaling",
       metadata: { payment_refund_id: refundId, trial_booking_id: row.trial_booking_id },
       idempotencyKey: idempotencyKeyFor(refundId),

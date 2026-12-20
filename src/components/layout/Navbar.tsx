@@ -164,7 +164,8 @@ export function Navbar() {
             <QuietLink href={utilityHref} className="text-[15px] py-1">
               {utilityLabel}
             </QuietLink>
-            <Button href="/proefles">Plan je proefles</Button>
+            {/* COPY: confirm met Marlon */}
+            <Button href="/proefles">Gratis proefles</Button>
           </div>
         </div>
 
@@ -270,7 +271,8 @@ export function Navbar() {
               className={mobileOpen ? "tmc-fade-up" : "opacity-0"}
             >
               <Button href="/proefles" className="mt-2 w-full text-center">
-                Plan je proefles
+                {/* COPY: confirm met Marlon */}
+                Gratis proefles
               </Button>
             </div>
           </div>

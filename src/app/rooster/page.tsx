@@ -207,7 +207,8 @@ export default async function PublicRoosterPage(props: {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Button href="/login">Inloggen</Button>
-              <QuietLink href="/proefles">Of plan een proefles</QuietLink>
+              {/* COPY: confirm met Marlon */}
+              <QuietLink href="/proefles">Of boek je gratis proefles</QuietLink>
             </div>
           </div>
         </section>
@@ -245,14 +246,16 @@ export default async function PublicRoosterPage(props: {
           Nog geen lid?
         </span>
         <h2 className="font-[family-name:var(--font-playfair)] text-4xl md:text-5xl text-text leading-[1.05] tracking-[-0.02em] mb-6">
-          Kom langs voor een proefles.
+          {/* COPY: confirm met Marlon */}
+          Je eerste les is gratis.
         </h2>
         <p className="text-text-muted text-base md:text-lg max-w-xl mx-auto mb-10">
           Eén sessie, vrijblijvend. Zo ervaar je hoe klein en persoonlijk het
           hier echt werkt.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Button href="/proefles">Plan je proefles</Button>
+          {/* COPY: confirm met Marlon */}
+          <Button href="/proefles">Gratis proefles</Button>
           {loggedIn ? (
             <Button href="/app/rooster" variant="secondary">
               Naar jouw rooster

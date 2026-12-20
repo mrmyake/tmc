@@ -128,12 +128,12 @@ export function SettingsForm({ initial }: SettingsFormProps) {
       </Section>
 
       {/* COPY: confirm met Marlon */}
-      <Section title="Gratis proefles (openingsperiode)">
+      <Section title="Gratis proefles">
         <DateTimeField
           // COPY: confirm met Marlon
           label="Gratis vanaf"
           // COPY: confirm met Marlon
-          hint="Vanaf dit moment toont /proefles de gratis kaart en is de betaalde route uit."
+          hint="Vanaf dit moment is de proefles op /proefles gratis te boeken."
           value={values.freeTrialStartAt}
           onChange={(v) => setField("freeTrialStartAt", v)}
         />
@@ -141,7 +141,7 @@ export function SettingsForm({ initial }: SettingsFormProps) {
           // COPY: confirm met Marlon
           label="Gratis tot en met"
           // COPY: confirm met Marlon
-          hint="Daarna staan de drie gewone kaarten er automatisch weer. Beide leeg = geen gratis periode."
+          hint="De noodrem. Zet deze datum ver in de toekomst om de proefles gratis te houden. Daarna, of met beide velden leeg, toont /proefles alleen het terugbelformulier en een link naar de losse les."
           value={values.freeTrialEndAt}
           onChange={(v) => setField("freeTrialEndAt", v)}
         />
