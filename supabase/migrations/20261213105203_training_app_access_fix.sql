@@ -1,0 +1,15 @@
+-- PLAATSHOUDER, WORDT NOOIT UITGEVOERD.
+--
+-- Dit Supabase-project wordt gedeeld met andere apps. De versie 20261213105203
+-- (training_app_access_fix) staat in supabase_migrations.schema_migrations
+-- op productie, maar hoort bij de krachtapp (schema training)
+-- en heeft geen bestand in deze repo. De Supabase CLI weigert db push zolang
+-- een remote versie lokaal ontbreekt.
+--
+-- Dit bestand bestaat uitsluitend om die controle te passeren. De versie staat
+-- remote al als toegepast geregistreerd, dus db push slaat dit bestand altijd
+-- over. Het bevat bewust geen enkel statement: de echte objecten staan in
+-- schema training, raken schema tmc niet en blijven volledig buiten
+-- TMC-beheer.
+--
+-- Niet verwijderen en niet hernoemen. Zie ook supabase/migrations/README.md.
