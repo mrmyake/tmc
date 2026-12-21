@@ -44,6 +44,7 @@ import type { LeadAttributionInput } from "@/lib/attribution/params";
 import { dropInSlugForPillar } from "@/lib/trial-pricing";
 import { storeTrialBookingGaMeta, type GaSubmitMeta } from "@/lib/ga-mp/store";
 import { sendTrialBookedToGa4 } from "@/lib/trial-bookings/ga-trial-booked";
+import { trialRefusalForReason, type TrialRefusal } from "@/lib/opening-trial/rules";
 
 export type StartTrialBookingResult =
   | { ok: true; free: false; checkoutUrl: string }
@@ -54,7 +55,17 @@ export type StartTrialBookingResult =
    * (meer) geldig, terug naar de codestap; "session" = de sessie is vol of
    * niet meer boekbaar, terug naar de sessiekiezer (code blijft geldig).
    */
-  | { ok: false; error: string; step?: "code" | "session" };
+  | {
+      ok: false;
+      error: string;
+      step?: "code" | "session";
+      /**
+       * Code-modus: deze persoon krijgt geen gratis proefles (al lid of klant,
+       * of de code al gebruikt). De pagina toont dan het weigerscherm met de
+       * weg naar de losse les in plaats van een foutregel.
+       */
+      refusal?: TrialRefusal;
+    };
 
 function siteUrl(): string {
   return process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.themovementclub.nl";
@@ -269,6 +280,7 @@ async function redeemTrialCodeBooking(args: RedeemArgs): Promise<StartTrialBooki
         // COPY: confirm met Marlon
         "Boeken lukte niet. Probeer het opnieuw.",
       step,
+      refusal: trialRefusalForReason(result.reason),
     };
   }
 
@@ -590,7 +602,9 @@ export async function startTrialBooking(
   try {
     payment = await mollie.payments.create({
       amount: { currency: "EUR", value: amountValue },
-      description: "The Movement Club | Proefles",
+      // Sinds 2026-12-20 heet de betaalde boeking een losse les; de proefles
+      // is altijd gratis. COPY: confirm met Marlon
+      description: "The Movement Club | Losse les",
       redirectUrl: buildReturnUrl(
         url,
         `/proefles/boeken/bedankt?trial=${trial.id}`,

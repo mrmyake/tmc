@@ -14,7 +14,11 @@ export interface TrialBookedDeps extends MpSendDeps {
 
 /**
  * Server-side GA4 `trial_booked` (spec-conversiemeting.md): de belangrijkste
- * conversie, een keer per definitieve proefboeking, via het Measurement
+ * conversie, een keer per definitieve proefboeking (met code of gratis).
+ * Een betaalde boeking is sinds 2026-12-20 een losse les en vertrekt via
+ * dezelfde helper als `single_class_booked`: met het Mollie-bedrag, geen
+ * conversie. De eventnaam volgt uit trial_bookings.source (ga-mp/core.ts).
+ * Beide via het Measurement
  * Protocol en met dezelfde regels als `purchase` (ga-purchase.ts): throwt
  * nooit, geen user_id, stil overslaan zonder ga_client_id of zonder
  * GA4_API_SECRET.

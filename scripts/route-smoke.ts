@@ -47,7 +47,7 @@ const PUBLIC_ROUTES: string[] = [
   "/prijzen",
   "/privacybeleid",
   "/proefles",
-  "/proefles/boeken",
+  "/losse-les",
   "/proefles/boeken/bedankt",
   "/proefles/code",
   "/rooster",

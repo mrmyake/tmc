@@ -9,9 +9,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeLeadAttribution } from "@/lib/attribution/params";
 import { clientIp } from "@/lib/trial-codes/server";
 import YogaTestResult from "@/emails/yoga_test_result";
-import { outcomes, yogaQuiz } from "@/lib/yoga-test/config";
-import { codeBookingPath, paidBookingPath } from "@/lib/yoga-test/links";
-import { getYogaSchedule, isYogaCodeActive } from "@/lib/yoga-test/server";
+import { outcomes } from "@/lib/yoga-test/config";
+import { trialBookingPath } from "@/lib/yoga-test/links";
+import { getYogaSchedule } from "@/lib/yoga-test/server";
 import {
   chosenBucket,
   formatSlot,
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
   if (!answers) return NextResponse.json({ error: "invalid_answers" }, { status: 400 });
   const optIn = body.optIn === true;
 
-  const [schedule, codeActive] = await Promise.all([getYogaSchedule(), isYogaCodeActive()]);
+  const schedule = await getYogaSchedule();
   const ranking = rankOutcomes(answers, schedule);
   if (ranking.length === 0) {
     return NextResponse.json({ error: "no_schedule" }, { status: 409 });
@@ -108,9 +108,9 @@ export async function POST(request: Request) {
   const outcome = outcomes[picked.key];
   const bucket = chosenBucket(answers);
   const attribution = sanitizeLeadAttribution(body.attribution)?.params ?? null;
-  const path = codeActive
-    ? codeBookingPath(outcome.classTypeId, bucket, attribution)
-    : paidBookingPath(outcome.classTypeId, bucket, attribution);
+  // De proefles is altijd gratis (besluit 2026-12-20): de mail linkt direct
+  // naar /proefles met de les voorgeselecteerd en noemt geen code.
+  const path = trialBookingPath(outcome.classTypeId, bucket, attribution);
 
   const sent = await sendEmail({
     to: email,
@@ -123,7 +123,6 @@ export async function POST(request: Request) {
       why: outcome.why,
       what: outcome.what,
       times: sortSlots(schedule[outcome.key]).map(formatSlot),
-      code: codeActive ? yogaQuiz.trialCode : null,
       ctaHref: `${siteUrl()}${path}`,
     }),
   });

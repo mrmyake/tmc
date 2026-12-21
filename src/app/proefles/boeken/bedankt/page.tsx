@@ -81,6 +81,10 @@ export default async function TrialBookingThanksPage(props: {
     : Array.isArray(classTypeRaw)
       ? (classTypeRaw[0]?.name ?? "Proefles")
       : (classTypeRaw?.name ?? "Proefles");
+  // Een betaalde boeking (source 'paid') heet sinds 2026-12-20 een losse les;
+  // de proefles is altijd gratis. Deze pagina blijft op deze URL omdat
+  // lopende Mollie-betalingen hier terugkeren.
+  const isSingleClass = trial?.source === "paid";
 
   return (
     <Section className="pt-32 md:pt-40 min-h-[80vh] flex items-center">
@@ -103,7 +107,9 @@ export default async function TrialBookingThanksPage(props: {
           {!trial
             ? "Deze pagina hoort bij een boeking."
             : trial.status === "paid"
-              ? "Je proefles staat vast."
+              ? isSingleClass
+                ? "Je losse les staat vast."
+                : "Je proefles staat vast."
               : "We verwerken je betaling."}
         </h1>
 
@@ -158,7 +164,7 @@ export default async function TrialBookingThanksPage(props: {
           {trial ? (
             <Button href="/app/abonnement">Bekijk lidmaatschappen</Button>
           ) : (
-            <Button href="/proefles">Plan je proefles</Button>
+            <Button href="/proefles">Gratis proefles</Button>
           )}
           <Button href="/" variant="secondary">
             Terug naar home

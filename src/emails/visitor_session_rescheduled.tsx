@@ -4,9 +4,12 @@ import { EmailLayout, emailTokens } from "./_layout";
 
 export type VisitorSessionRescheduledProps =
   | {
-      /** Proefles-bezoeker; "paid" met terugbetaling, "code" gratis via proefcode. */
+      /**
+       * Bezoeker zonder account: "paid" is een losse les (met terugbetaling),
+       * "code" een proefles via proefcode, "free" de gratis proefles.
+       */
       recipient: "trial";
-      trialKind: "paid" | "code";
+      trialKind: "paid" | "code" | "free";
       firstName: string;
       className: string;
       oldWhenLabel: string;
@@ -71,8 +74,8 @@ export default function VisitorSessionRescheduled(props: VisitorSessionReschedul
         {props.recipient === "trial" ? (
           <>
             {/* COPY: confirm met Marlon */}
-            {className} begint op een ander tijdstip. Je proefles blijft gewoon
-            staan.
+            {className} begint op een ander tijdstip. Je{" "}
+            {props.trialKind === "paid" ? "losse les" : "proefles"} blijft gewoon staan.
           </>
         ) : (
           <>
@@ -101,11 +104,18 @@ export default function VisitorSessionRescheduled(props: VisitorSessionReschedul
               kosteloos, ook als je al binnen het gewone annuleringsvenster zit.
               Je krijgt dan het volledige bedrag terug.
             </>
-          ) : (
+          ) : props.trialKind === "code" ? (
             <>
               {/* COPY: confirm met Marlon */}
               Past de nieuwe tijd niet? Tot de nieuwe starttijd annuleer je
               kosteloos. Omdat je met een proefcode boekte, is er niets terug te
+              betalen.
+            </>
+          ) : (
+            <>
+              {/* COPY: confirm met Marlon */}
+              Past de nieuwe tijd niet? Tot de nieuwe starttijd annuleer je
+              kosteloos. Je proefles is gratis, dus er is niets terug te
               betalen.
             </>
           )}
@@ -144,7 +154,7 @@ export default function VisitorSessionRescheduled(props: VisitorSessionReschedul
           }}
         >
           {/* COPY: confirm met Marlon */}
-          Proefles annuleren
+          {props.trialKind === "paid" ? "Losse les annuleren" : "Proefles annuleren"}
         </Button>
       )}
     </EmailLayout>

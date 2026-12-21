@@ -6,7 +6,7 @@
  * Een nieuwe publieke pagina moet dus bewust worden toegevoegd.
  *
  * Prefix-match op padsegmenten: "/proefles" matcht "/proefles" en
- * "/proefles/boeken", niet "/proefles-extra". Querystring en hash tellen
+ * "/proefles/code", niet "/proefles-extra". Querystring en hash tellen
  * niet mee, een trailing slash ook niet.
  */
 
@@ -21,6 +21,8 @@ const PREFIX_PATHS = [
   "/rooster",
   "/contact",
   "/proefles",
+  // De betaalde losse les (sinds 2026-12-20; daarvoor /proefles/boeken).
+  "/losse-les",
   "/actie",
   "/welke-yoga-past-bij-jou",
   "/yoga",

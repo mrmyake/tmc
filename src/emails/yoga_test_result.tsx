@@ -9,8 +9,6 @@ export interface YogaTestResultProps {
   what: string;
   /** Regels als "ma 10:30, met Kim"; leeg laat de rooster-sectie weg. */
   times: string[];
-  /** Alleen gezet als de proefcode nu bruikbaar is. */
-  code: string | null;
   /** Absolute link voor de knop; wordt nooit als zichtbare tekst getoond. */
   ctaHref: string;
   /** Adres van de studio; standaard het vaste adres. */
@@ -30,12 +28,13 @@ export default function YogaTestResult({
   why,
   what,
   times,
-  code,
   ctaHref,
   address = "Industrieweg 14P, Loosdrecht",
 }: YogaTestResultProps) {
   const body = { color: emailTokens.STONE_100, margin: "0 0 20px 0" } as const;
-  const linkLabel = code ? "Boek je gratis proefles" : "Boek je proefles";
+  // De proefles is altijd gratis (besluit 2026-12-20); de mail noemt geen code.
+  // COPY: confirm met Marlon
+  const linkLabel = "Boek je gratis proefles";
   return (
     <EmailLayout preview={`Jouw yogales: ${lessonName}`}>
       <Text
@@ -88,12 +87,10 @@ export default function YogaTestResult({
         </>
       )}
 
-      {code && (
-        <Text style={{ color: emailTokens.STONE_100, margin: "28px 0 0 0" }}>
-          Je eerste les is gratis met code{" "}
-          <span style={{ color: emailTokens.CHAMPAGNE, letterSpacing: "0.12em" }}>{code}</span>.
-        </Text>
-      )}
+      <Text style={{ color: emailTokens.STONE_100, margin: "28px 0 0 0" }}>
+        {/* COPY: confirm met Marlon */}
+        Je eerste les is gratis. Kies een moment en je plek staat direct vast.
+      </Text>
 
       <Text style={{ margin: "28px 0 0 0" }}>
         <Link

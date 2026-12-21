@@ -331,10 +331,11 @@ export function AanbodContent({ images, faqs }: AanbodContentProps) {
               Klaar om te beginnen?
             </h2>
             <p className="text-text-muted text-lg mb-10 max-w-xl mx-auto">
-              Plan een vrijblijvende proefles en ontdek welke training bij jou
-              past.
+              {/* COPY: confirm met Marlon */}
+              Je eerste les is gratis. Ontdek welke training bij jou past.
             </p>
-            <Button href="/proefles">Plan je proefles</Button>
+            {/* COPY: confirm met Marlon */}
+            <Button href="/proefles">Gratis proefles</Button>
           </ScrollReveal>
         </Container>
       </Section>

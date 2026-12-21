@@ -24,7 +24,7 @@ export function YogaTrialCta({
   // COPY: confirm met Marlon
   heading = "Ervaar het zelf",
   // COPY: confirm met Marlon
-  subtext = `Plan een proefles en ontdek welke vorm bij je past. Maximaal ${CLASS_CAPACITY.yogaMobility} personen per les, met persoonlijke aandacht.`,
+  subtext = `Je eerste les is gratis. Ontdek welke vorm bij je past. Maximaal ${CLASS_CAPACITY.yogaMobility} personen per les, met persoonlijke aandacht.`,
   bg = "elevated",
 }: Props) {
   return (
@@ -42,7 +42,7 @@ export function YogaTrialCta({
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4">
           {/* COPY: confirm met Marlon */}
-          <Button href="/proefles">Plan je proefles</Button>
+          <Button href="/proefles">Gratis proefles</Button>
           {/* COPY: confirm met Marlon */}
           <QuietLink href={YOGA_ROOSTER_HREF}>Bekijk het rooster</QuietLink>
         </div>

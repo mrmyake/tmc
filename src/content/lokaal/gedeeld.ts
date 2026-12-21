@@ -7,7 +7,7 @@ import type { Foto, Link, Placeholder, PlaatsLink, Trainer } from "./types";
 export const PROEFLES_HREF = "/proefles";
 export const KENNISMAKING_HREF = "/proefles?kaart=bellen";
 
-export const CTA_PROEFLES: Link = { label: "Plan je proefles", href: PROEFLES_HREF };
+export const CTA_PROEFLES: Link = { label: "Gratis proefles", href: PROEFLES_HREF };
 export const CTA_KENNISMAKING: Link = {
   label: "Plan een kennismaking",
   href: KENNISMAKING_HREF,

@@ -23,7 +23,10 @@ import {
   isOpeningPeriodActive,
   openingReasonMessage,
   openingStepForReason,
+  trialRefusalForReason,
+  type TrialRefusal,
 } from "@/lib/opening-trial/rules";
+import { isActieSlug } from "@/lib/actie/core";
 
 export type StartOpeningTrialBookingResult =
   | { ok: true; redirectUrl: string }
@@ -33,7 +36,13 @@ export type StartOpeningTrialBookingResult =
    * niet), "session" (de gekozen les of het slot is niet meer bruikbaar, kies
    * een andere), of niets (fout in de invoer).
    */
-  | { ok: false; error: string; step?: "period" | "person" | "session" };
+  | {
+      ok: false;
+      error: string;
+      step?: "period" | "person" | "session";
+      /** Bij step "person": welke variant van het weigerscherm (lid of al gehad). */
+      refusal?: TrialRefusal;
+    };
 
 interface StartOpeningTrialBookingInput {
   sessionId: string;
@@ -47,6 +56,13 @@ interface StartOpeningTrialBookingInput {
    * uit de client.
    */
   slotStartAt?: string;
+  /**
+   * Slug van de actiepagina uit ?actie= op /proefles (besluit 2026-12-20).
+   * Alleen de slug, nooit een code. Hier op vorm gecontroleerd; de RPC
+   * valideert hem (bestaat, actief, niet verlopen) en schrijft hem in
+   * trial_bookings.action_page. Een ongeldige slug weigert de boeking nooit.
+   */
+  campaignSlug?: string | null;
   /**
    * Advertentie- en campagneparameters uit de URL plus de bannerkeuze
    * (spec-marketing-attribution.md). Wordt na de geslaagde boeking opnieuw
@@ -66,8 +82,9 @@ const EMAIL_MAX = 254;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Gratis proefles in de openingsperiode (spec-community-growth.md par. 1
- * "Gratis openingsperiode"), voor een bezoeker zonder account. Bewust publiek
+ * De gratis proefles (spec-community-growth.md par. 1 "Gratis
+ * openingsperiode"; sinds 2026-12-20 de enige proefles, op /proefles), voor
+ * een bezoeker zonder account. Bewust publiek
  * (geen auth-check): dat is het punt van deze flow. Geen Mollie.
  *
  * Volgorde: invoer valideren (naam, e-mail, telefoon naar E.164 met
@@ -126,14 +143,26 @@ export async function startOpeningTrialBooking(
   // preview boekt is_test en telt alleen tegen andere testrijen.
   const isTest = trialBookingMode() === "test";
 
-  const { data, error } = await admin.rpc("book_opening_trial", {
+  // p_campaign_slug gaat alleen mee als er een slug is: de aanroep zonder de
+  // parameter werkt voor en na migratie 20261220120000. Met slug en een nog
+  // niet gepushte migratie kent PostgREST de signatuur niet (PGRST202); dan
+  // boekt de bezoeker alsnog, zonder actiepagina. De boeking gaat altijd voor.
+  const campaignSlug = isActieSlug(input.campaignSlug) ? input.campaignSlug : null;
+  const baseArgs = {
     p_session_id: input.sessionId,
     p_name: name,
     p_email: email,
     p_phone_e164: phone.e164,
     p_is_test: isTest,
     p_slot_start_at: slotStartAt,
-  });
+  };
+  let { data, error } = campaignSlug
+    ? await admin.rpc("book_opening_trial", { ...baseArgs, p_campaign_slug: campaignSlug })
+    : await admin.rpc("book_opening_trial", baseArgs);
+  if (error && campaignSlug && error.code === "PGRST202") {
+    console.warn("[startOpeningTrialBooking] p_campaign_slug onbekend, boeking zonder actiepagina");
+    ({ data, error } = await admin.rpc("book_opening_trial", baseArgs));
+  }
   if (error) {
     console.error("[startOpeningTrialBooking] book_opening_trial failed", error);
     return { ok: false, error: OPENING_GENERIC_ERROR };
@@ -150,6 +179,8 @@ export async function startOpeningTrialBooking(
     session_end_at?: string;
     slot_start_at?: string | null;
     slot_end_at?: string | null;
+    /** De gevalideerde slug zoals de RPC hem opsloeg, of null. */
+    action_page?: string | null;
   };
 
   if (!result.ok) {
@@ -157,6 +188,7 @@ export async function startOpeningTrialBooking(
       ok: false,
       error: openingReasonMessage(result.reason),
       step: openingStepForReason(result.reason),
+      refusal: trialRefusalForReason(result.reason),
     };
   }
 
@@ -227,7 +259,7 @@ export async function startOpeningTrialBooking(
             endAt: endIso,
             phone: phone.e164,
             email,
-            source: trialSource(null),
+            source: trialSource(result.action_page ?? null),
           })
         : null;
     await sendNotification(

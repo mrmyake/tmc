@@ -411,13 +411,12 @@ async function sendTrial(tables: Tables, args: { amountCents?: number | null } =
   return { result, requests, selects, logs, params: body?.events[0].params, body };
 }
 
-test("trial_booked paid: value is het Mollie-bedrag, geen code, geen action_page", async () => {
+test("single_class_booked (paid): value is het Mollie-bedrag, geen code, geen trial_type, geen action_page", async () => {
   const { result, params, body } = await sendTrial(trialTables(), { amountCents: 1700 });
   assert.equal(result, "sent");
-  assert.equal(body!.events[0].name, "trial_booked");
+  assert.equal(body!.events[0].name, "single_class_booked");
   assert.deepEqual(params, {
     session_id: "1700000001",
-    trial_type: "paid",
     pillar: "yoga_mobility",
     transaction_id: TRIAL_ID,
     currency: "EUR",

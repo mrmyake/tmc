@@ -14,6 +14,7 @@ Bezoekersaantallen, betrokkenheid en kanalen in GA4 waren vertekend doordat ook 
 |---|---|---|---|
 | Marketing | `/`, `/over`, `/aanbod`, `/prijzen`, `/rooster`, `/contact` | Ja | Acquisitie |
 | Proefles | `/proefles/**` behalve `/proefles/annuleren/**` | Ja | Conversiefunnel |
+| Losse les | `/losse-les/**` | Ja | Betaalde losse les (sinds 2026-12-20, daarvoor `/proefles/boeken`); `page_view`, omzet via `single_class_booked` (geen conversie) |
 | Proefles zelfservice | `/proefles/annuleren/**` | Nee | Na conversie, geen acquisitie |
 | Content | `/welke-yoga-past-bij-jou`, `/yoga/**`, `/huisregels`, `/voorwaarden`, `/privacybeleid` | Ja | Publiek |
 | Ads-landing | `/12-weken-programma/**` (dekt `/intake`) | Ja | Google Ads, event `programma_intake` |

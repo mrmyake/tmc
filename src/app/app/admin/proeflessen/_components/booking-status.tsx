@@ -19,12 +19,13 @@ export function BookingStatusChip({ status }: { status: TrialBookingStatus }) {
 }
 
 /**
- * "Gratis" (openingsperiode), "Code" (gratis via proefcode) of "Betaald"
- * (drop-in via Mollie), naar trial_bookings.source.
+ * "Gratis" (de gratis proefles), "Code" (gratis via proefcode) of
+ * "Losse les" (betaald via Mollie, op /losse-les), naar
+ * trial_bookings.source.
  */
 export function BookingKindChip({ source }: { source: TrialBookingSource }) {
   // COPY: confirm met Marlon
-  const label = source === "opening" ? "Gratis" : source === "code" ? "Code" : "Betaald";
+  const label = source === "opening" ? "Gratis" : source === "code" ? "Code" : "Losse les";
   return (
     <Chip tone="muted" dot={false}>
       {label}

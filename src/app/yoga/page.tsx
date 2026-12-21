@@ -69,7 +69,7 @@ export default async function YogaHubPage() {
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-4">
               {/* COPY: confirm met Marlon */}
-              <Button href="/proefles">Plan je proefles</Button>
+              <Button href="/proefles">Gratis proefles</Button>
               <QuietLink href={YOGA_ROOSTER_HREF}>Bekijk het rooster</QuietLink>
             </div>
           </ScrollReveal>

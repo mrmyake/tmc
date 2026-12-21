@@ -18,6 +18,7 @@ import { presenceForWeekday } from "@/lib/presence";
 import { QUARTER_MS, type QuarterCell } from "@/lib/member/vrij-trainen-slots";
 import type { VisitorSlotData } from "@/lib/trial-codes/vrij-trainen-query";
 import type { TrialCodeScope } from "@/lib/trial-codes/scope";
+import type { TrialRefusal } from "@/lib/opening-trial/rules";
 import { SlotDayStrip } from "@/app/app/rooster/_components/vrij-trainen/SlotDayStrip";
 import { SlotGrid } from "@/app/app/rooster/_components/vrij-trainen/SlotGrid";
 import { SlotFooter } from "@/app/app/rooster/_components/vrij-trainen/SlotFooter";
@@ -42,6 +43,11 @@ type Props = {
    * bannerkeuze mee in de action-input.
    */
   attribution?: AttributionParams;
+  /**
+   * Deze persoon krijgt geen gratis proefles (al lid of al gehad): de pagina
+   * toont dan het weigerscherm. Zonder callback blijft het de foutregel.
+   */
+  onRefused?: (refusal: TrialRefusal) => void;
 } & (
   | {
       /** Codeflow (standaard): een code met scope vrij trainen (of all) uit het cookie. */
@@ -60,17 +66,19 @@ type Props = {
     }
   | {
       /**
-       * Gratis openingsperiode (/proefles/gratis): geen code, eigen actie
-       * (startOpeningTrialBooking) en de dagstrip linkt terug naar de
-       * gratis pagina. De pagina heeft zelf al een kop.
+       * De gratis proefles op /proefles: geen code, eigen actie
+       * (startOpeningTrialBooking) en de dagstrip linkt terug naar
+       * /proefles. De pagina heeft zelf al een kop.
        */
       variant: "opening";
+      /** Slug van de actiepagina uit ?actie= (nooit een code); blijft in de dagstrip en gaat mee in de boeking. */
+      campaignSlug?: string | null;
     }
 );
 
 /**
  * Stap 2 van de codeflow voor een code met scope vrij trainen, en de
- * vrij-trainen-tak van de gratis openingsflow: dezelfde dagstrip, hetzelfde
+ * vrij-trainen-tak van de gratis proefles op /proefles: dezelfde dagstrip, hetzelfde
  * kwartierraster (quarterCells, groupByHour, SlotGrid) en dezelfde voet als de
  * ledenkiezer op /app/rooster, maar met een vast uur, alleen de uren waarin
  * Marlon er is (tmc.trainer_presence_windows) en een gegevensformulier in
@@ -79,12 +87,13 @@ type Props = {
  * door tmc.redeem_trial_code of tmc.book_opening_trial.
  */
 export function VisitorSlotPicker(props: Props) {
-  const { data, attribution = {} } = props;
+  const { data, attribution = {}, onRefused } = props;
+  const campaignSlug = props.variant === "opening" ? (props.campaignSlug ?? null) : null;
   const isOpening = props.variant === "opening";
   const embedded = props.variant === "opening" ? true : props.embedded === true;
   const dayHref = (iso: string) =>
     isOpening
-      ? `/proefles/gratis?soort=vrij&dag=${iso}`
+      ? `/proefles?soort=vrij&dag=${iso}${campaignSlug ? `&actie=${campaignSlug}` : ""}`
       : embedded
         ? `/proefles/code?soort=vrij&dag=${iso}`
         : `/proefles/code?dag=${iso}`;
@@ -149,6 +158,7 @@ export function VisitorSlotPicker(props: Props) {
         name,
         email,
         phone,
+        campaignSlug,
         attribution: leadAttributionForSubmit(attribution),
         ga: gaMeta,
       });
@@ -156,6 +166,10 @@ export function VisitorSlotPicker(props: Props) {
         setBusy(false);
         if (result.step === "period") {
           window.location.assign("/proefles");
+          return;
+        }
+        if (result.refusal && onRefused) {
+          onRefused(result.refusal);
           return;
         }
         if (result.step === "session") {
@@ -188,6 +202,10 @@ export function VisitorSlotPicker(props: Props) {
       setBusy(false);
       if (result.step === "code") {
         props.onCodeInvalid(result.error);
+        return;
+      }
+      if (result.refusal && onRefused) {
+        onRefused(result.refusal);
         return;
       }
       if (result.step === "session") {
@@ -329,7 +347,7 @@ export function VisitorSlotPicker(props: Props) {
               <p className="text-text-muted text-xs">
                 {isOpening
                   ? // COPY: confirm met Marlon
-                    "Tijdens onze openingsperiode is het uur gratis en staat je plek direct vast. Een gratis proefles per persoon. Marlon ontvangt je bij de deur."
+                    "Het uur is gratis en je plek staat direct vast. Een gratis proefles per persoon. Marlon ontvangt je bij de deur."
                   : props.display.kind === "actie"
                     ? // COPY: confirm met Marlon
                       "Het uur is gratis en je plek staat direct vast."

@@ -69,6 +69,23 @@ const nextConfig: NextConfig = {
         destination: "/abonnement",
         permanent: true,
       },
+      // Proefles altijd gratis (besluit 2026-12-20, spec-community-growth.md):
+      // de gratis proefles staat op /proefles zelf en de betaalde variant op
+      // /losse-les. De twee oude ingangen sturen door naar /proefles, met
+      // behoud van de querystring (Next geeft die vanzelf door: ?soort=,
+      // ?dag=, ?les=, ?tijd= en de campagneparameters). Bewust 307 en niet
+      // permanent, zodat deze stap omkeerbaar blijft. De source is een exact
+      // pad: /proefles/boeken/bedankt (de terugkeer na Mollie) blijft werken.
+      {
+        source: "/proefles/gratis",
+        destination: "/proefles",
+        permanent: false,
+      },
+      {
+        source: "/proefles/boeken",
+        destination: "/proefles",
+        permanent: false,
+      },
       // Tijdelijke verwijdering van de lead magnet funnel (2026-09-19,
       // chore/remove-lead-magnets). Niet permanent: deze redirects vervallen
       // zodra de funnel terugkomt.

@@ -1,20 +1,22 @@
 /**
- * Links van de uitslag en de mail naar /proefles/*. Pure module.
+ * Links van de uitslag en de mail naar /proefles. Pure module.
  *
- * - Met een bruikbare code: de startroute /proefles/code/start, die de code
- *   zelf opzoekt (de querystring bevat nooit de code).
- * - Zonder bruikbare code: direct de betaalde kaart /proefles/boeken.
- * - Altijd mee: ?les=<class_type_id>, de tijdsvoorkeur (?tijd=) en de
- *   attributieparameters, omdat resolveAttribution alleen de URL van de
- *   huidige pagina leest.
+ * Sinds het besluit van 2026-12-20 is de proefles altijd gratis: de uitslag
+ * en de mail linken altijd direct naar /proefles, met de les voorgeselecteerd.
+ * Er is geen code en geen startroute meer nodig; de code van de quiz blijft
+ * bestaan voor wie hem nog met de hand invoert op /proefles/code.
+ *
+ * Altijd mee: ?les=<class_type_id>, de tijdsvoorkeur (?tijd=) en de
+ * attributieparameters, omdat resolveAttribution alleen de URL van de
+ * huidige pagina leest.
  */
 
 import { attributionQuery, type AttributionParams } from "@/lib/attribution/params";
-import { YOGA_QUIZ_ID, type TimeBucket } from "./config";
+import type { TimeBucket } from "./config";
 
 export const QUIZ_PATH = "/welke-yoga-past-bij-jou";
-export const QUIZ_START_PATH = "/proefles/code/start";
-export const PAID_BOOKING_PATH = "/proefles/boeken";
+/** De gratis proefles; ook het doel van de oude startroute /proefles/code/start. */
+export const FREE_TRIAL_PATH = "/proefles";
 
 /** Standaardbron voor bezoekers die zonder eigen utm-parameters komen. */
 export const QUIZ_DEFAULT_UTM = {
@@ -50,27 +52,16 @@ function build(
   return joined ? `${path}?${joined}` : path;
 }
 
-export function codeBookingPath(
+/** De gratis proefles met de les van de uitslag voorgeselecteerd. */
+export function trialBookingPath(
   classTypeId: string,
   bucket: TimeBucket | null,
   attribution: AttributionParams | null | undefined,
 ): string {
-  return build(
-    QUIZ_START_PATH,
-    { quiz: YOGA_QUIZ_ID, les: classTypeId, tijd: bucket },
-    attribution,
-  );
+  return build(FREE_TRIAL_PATH, { les: classTypeId, tijd: bucket }, attribution);
 }
 
-export function paidBookingPath(
-  classTypeId: string,
-  bucket: TimeBucket | null,
-  attribution: AttributionParams | null | undefined,
-): string {
-  return build(PAID_BOOKING_PATH, { les: classTypeId, tijd: bucket }, attribution);
-}
-
-/** De kaart "Liever gebeld worden" op /proefles (?kaart=bellen). */
+/** Het terugbelformulier op /proefles (?kaart=bellen). */
 export function callPath(attribution: AttributionParams | null | undefined): string {
   return build("/proefles", { kaart: "bellen" }, attribution);
 }

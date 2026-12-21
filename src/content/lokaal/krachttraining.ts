@@ -102,7 +102,7 @@ export const krachttraining: DienstPagina = {
   serviceType: "Krachttraining",
   areaServed: AREA_SERVED_REGIO,
   afsluiter: {
-    titel: "Begin met een proefles",
+    titel: "Begin met een gratis proefles",
     tekst: "Ervaar in de studio welke vorm bij je past.",
     primair: CTA_PROEFLES,
   },

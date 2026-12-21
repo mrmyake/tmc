@@ -1,4 +1,4 @@
-import { Heading, Text } from "@react-email/components";
+import { Heading, Link, Text } from "@react-email/components";
 import * as React from "react";
 import { EmailLayout, emailTokens } from "./_layout";
 
@@ -12,6 +12,8 @@ export interface TrialBookingCancelledByStudioProps {
   /** True als de proefcode na deze annulering weer bruikbaar is. */
   codeReusable: boolean;
   siteUrl: string;
+  /** Betaalde boeking: een losse les, geen proefles (besluit 2026-12-20). */
+  paid?: boolean;
 }
 
 /**
@@ -29,7 +31,14 @@ export default function TrialBookingCancelledByStudio({
   refundAmountLabel,
   codeReusable,
   siteUrl,
+  paid = false,
 }: TrialBookingCancelledByStudioProps) {
+  // COPY: confirm met Marlon
+  const noun = paid ? "losse les" : "proefles";
+  // Een nieuwe les kiezen: de losse les op /losse-les, de proefles op
+  // /proefles (daar is hij gratis). De URL staat alleen in het href-attribuut,
+  // nooit als zichtbare tekst (linkregel voor mails).
+  const rebookHref = `${siteUrl}${paid ? "/losse-les" : "/proefles"}`;
   return (
     // COPY: confirm met Marlon
     <EmailLayout preview={`${className} op ${whenLabel} is geannuleerd`}>
@@ -43,7 +52,7 @@ export default function TrialBookingCancelledByStudio({
         }}
       >
         {/* COPY: confirm met Marlon */}
-        Proefles geannuleerd
+        {paid ? "Losse les geannuleerd" : "Proefles geannuleerd"}
       </Text>
       <Heading
         as="h1"
@@ -58,12 +67,12 @@ export default function TrialBookingCancelledByStudio({
         }}
       >
         {/* COPY: confirm met Marlon */}
-        Hé {firstName || "daar"}, je proefles gaat niet door.
+        Hé {firstName || "daar"}, je {noun} gaat niet door.
       </Heading>
 
       <Text style={{ color: emailTokens.STONE_100, margin: "0 0 20px 0" }}>
         {/* COPY: confirm met Marlon */}
-        We moeten je proefles {className} van {whenLabel} annuleren. Reden: {reason}.
+        We moeten je {noun} {className} van {whenLabel} annuleren. Reden: {reason}.
       </Text>
 
       {refundAmountLabel && (
@@ -90,8 +99,11 @@ export default function TrialBookingCancelledByStudio({
         }}
       >
         {/* COPY: confirm met Marlon */}
-        Wil je een andere sessie proberen? Kies een nieuwe datum op{" "}
-        {siteUrl}/proefles/boeken. Vragen? Antwoord gerust op deze mail.
+        Wil je een andere les proberen?{" "}
+        <Link href={rebookHref} style={{ color: emailTokens.CHAMPAGNE, textDecoration: "underline" }}>
+          Kies een nieuwe les
+        </Link>
+        . Vragen? Antwoord gerust op deze mail.
       </Text>
     </EmailLayout>
   );

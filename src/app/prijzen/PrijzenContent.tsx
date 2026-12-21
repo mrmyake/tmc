@@ -500,25 +500,25 @@ export function PrijzenContent({ pricing }: PrijzenContentProps) {
             <ul className="divide-y divide-bg-subtle border-t border-b border-bg-subtle">
               {/* Losse les is bewust niet online koopbaar als product
                   (drop_in staat niet in de whitelist van
-                  _compute_order_price); de weg naar een losse les is de
-                  proefles op /proefles/boeken, die hetzelfde
-                  drop-in-tarief rekent. */}
+                  _compute_order_price); de weg naar een losse les is
+                  /losse-les, dat het drop-in-tarief uit tmc.catalogue
+                  rekent. De proefles zelf is gratis en staat op /proefles. */}
               <li className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-4">
                 <span className="text-text">
                   {/* COPY: confirm met Marlon */}
                   Losse les (drop-in)
                   <span className="block text-text-muted text-xs mt-0.5">
                     {/* COPY: confirm met Marlon */}
-                    Boek een losse les als proefles
+                    Een keer meetrainen, zonder abonnement
                   </span>
                 </span>
                 <span className="flex items-center gap-5">
                   <span className="font-[family-name:var(--font-playfair)] text-lg text-text">
                     {fmt(pricing.dropInCents)}
                   </span>
-                  <Button href="/proefles/boeken" variant="secondary">
+                  <Button href="/losse-les" variant="secondary">
                     {/* COPY: confirm met Marlon */}
-                    Boek een proefles
+                    Boek een losse les
                   </Button>
                 </span>
               </li>

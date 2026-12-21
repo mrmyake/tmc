@@ -153,10 +153,10 @@ export async function saveBookingSettings(
 
   revalidatePath("/app/admin/instellingen");
   revalidatePath("/app/admin");
-  // De kaarten op /proefles volgen de gratis periode direct.
+  // /proefles volgt de periode direct (open: gratis boeken; dicht: het
+  // noodremscherm). /losse-les hangt er niet van af, maar deelt de lijst.
   revalidatePath("/proefles");
-  revalidatePath("/proefles/boeken");
-  revalidatePath("/proefles/gratis");
+  revalidatePath("/losse-les");
 
   return { ok: true, message: "Instellingen opgeslagen." };
 }

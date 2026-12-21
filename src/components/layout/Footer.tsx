@@ -46,7 +46,8 @@ export function Footer({ settings }: FooterProps) {
                   </li>
                 ))}
                 <li>
-                  <QuietLink href="/proefles">Plan je proefles</QuietLink>
+                  {/* COPY: confirm met Marlon */}
+                  <QuietLink href="/proefles">Gratis proefles</QuietLink>
                 </li>
               </ul>
             </div>
@@ -61,7 +62,8 @@ export function Footer({ settings }: FooterProps) {
               </h3>
               <ul className="space-y-3">
                 <li>
-                  <QuietLink href="/proefles">Plan je proefles</QuietLink>
+                  {/* COPY: confirm met Marlon */}
+                  <QuietLink href="/proefles">Gratis proefles</QuietLink>
                 </li>
               </ul>
             </div>

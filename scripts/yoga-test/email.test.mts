@@ -1,7 +1,7 @@
 /**
  * Uitslagmail van de yoga-quiz: in de HTML staat nooit een URL of kaal domein
  * als zichtbare tekst (mail met zichtbare URL belandde eerder in spam), de
- * code staat er alleen als hij bruikbaar is, en er is geen em dash.
+ * code staat er nooit (de proefles is altijd gratis), en er is geen em dash.
  * Run: node --import tsx --test scripts/yoga-test/email.test.mts
  */
 import { test } from "node:test";
@@ -16,7 +16,7 @@ function defaultExport<T>(mod: unknown): T {
 }
 const YogaTestResult = defaultExport<typeof import("../../src/emails/yoga_test_result").default>(Module);
 
-const CTA = "https://www.themovementclub.nl/proefles/code/start?quiz=yoga&les=8aef0315-e700-4383-a4aa-6929ba1ef563";
+const CTA = "https://www.themovementclub.nl/proefles?les=8aef0315-e700-4383-a4aa-6929ba1ef563&tijd=weekend";
 
 function visibleText(html: string): string {
   return html
@@ -34,11 +34,15 @@ const base = {
   ctaHref: CTA,
 };
 
-test("met actieve code: code zichtbaar, link als tekstlink, geen URL in de zichtbare tekst", async () => {
-  const html = await render(YogaTestResult({ ...base, code: "JOUWYOGA" }));
+test("de mail noemt geen code: gratis proefles, link als tekstlink, geen URL in de zichtbare tekst", async () => {
+  const html = await render(YogaTestResult({ ...base }));
   const text = visibleText(html);
-  assert.ok(text.includes("JOUWYOGA"));
+  // Sinds 2026-12-20 is de proefles altijd gratis; de code staat nergens.
+  assert.ok(!text.includes("JOUWYOGA"));
+  assert.ok(!html.includes("JOUWYOGA"));
+  assert.ok(!text.includes("gratis met code"));
   assert.ok(text.includes("Boek je gratis proefles"));
+  assert.ok(text.includes("Je eerste les is gratis"));
   assert.ok(text.includes("za 09:00, met Patricia"));
   assert.ok(!/https?:\/\//i.test(text), "URL in zichtbare tekst");
   assert.ok(!/www\./i.test(text), "domein in zichtbare tekst");
@@ -46,12 +50,4 @@ test("met actieve code: code zichtbaar, link als tekstlink, geen URL in de zicht
   assert.ok(!html.includes("\u2014"), "em dash");
   assert.ok(text.includes("handdoek"));
   assert.ok(!/verhuur|huur/i.test(text), "geen verhuur noemen");
-});
-
-test("zonder actieve code: geen codeblok en de betaalde knoptekst", async () => {
-  const html = await render(YogaTestResult({ ...base, code: null }));
-  const text = visibleText(html);
-  assert.ok(!text.includes("JOUWYOGA"));
-  assert.ok(!text.includes("gratis met code"));
-  assert.ok(text.includes("Boek je proefles"));
 });

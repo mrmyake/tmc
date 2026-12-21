@@ -179,7 +179,7 @@ export const trackYogaTestComplete = (result: string): void => {
   trackQuizEvent("yoga_test_complete", { result });
 };
 
-/** Klik op een boekknop op de uitslag; target is "code", "betaald" of "bellen". */
+/** Klik op een boekknop op de uitslag; target is "gratis" of "bellen" (tot 2026-12-20 ook "code" en "betaald"). */
 export const trackYogaTestBookClick = (result: string, target: string): void => {
   trackQuizEvent("yoga_test_book_click", { result, target });
 };
