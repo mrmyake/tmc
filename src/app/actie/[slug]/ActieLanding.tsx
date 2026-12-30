@@ -233,7 +233,7 @@ export function ActieLanding({
                       }
                       className={`flex min-h-[54px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-stone-100/5 min-[900px]:gap-4 min-[900px]:py-4 ${FOCUS_RING}`}
                     >
-                      <div className="w-[68px] shrink-0 min-[900px]:w-[76px]">
+                      <div className="w-[78px] shrink-0 whitespace-nowrap min-[900px]:w-[76px]">
                         <div className="text-[11px] uppercase tracking-[0.08em] text-stone-100/62 min-[900px]:text-xs">
                           {row.day}
                         </div>

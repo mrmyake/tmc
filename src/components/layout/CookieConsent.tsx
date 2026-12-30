@@ -111,7 +111,9 @@ export function CookieConsent() {
                     {/* COPY: confirm met Marlon */}
                     Privacy
                   </Link>
-                  {" "}
+                  <span aria-hidden className="mx-1.5 text-text-muted/50">
+                    &middot;
+                  </span>
                   <button
                     type="button"
                     onClick={() => setExpanded(true)}
