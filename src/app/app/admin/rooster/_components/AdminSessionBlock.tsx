@@ -3,6 +3,7 @@
 import { type AdminSessionBlockData } from "./types";
 import { PILLAR_LABELS, type Pillar } from "@/lib/member/plan-coverage";
 import { pillarBorderLeft } from "@/lib/tone";
+import { waitlistCountLabel } from "@/lib/admin/session-waitlist";
 
 interface AdminSessionBlockProps {
   session: AdminSessionBlockData;
@@ -23,6 +24,16 @@ export function AdminSessionBlock({ session, onSelect }: AdminSessionBlockProps)
   // Vanaf drie lanen is een blok te smal voor trainer en bezetting: alleen
   // tijd en lestype, de rest staat in het bewerkpaneel.
   const compact = session.laneCount >= 3;
+  // Wachtlijst (spec-community-growth.md): niet bij een vervallen les en
+  // niet meer als de les begonnen is (de wachtlijst vervalt dan). Het getal
+  // komt uit v_session_availability en telt nooit mee in de bezetting.
+  const waitlistLabel =
+    isCancelled || session.hasStarted ? null : waitlistCountLabel(session.waitlistCount);
+  // Een extra regel past pas vanaf 105 minuten (1 px per minuut; bij 90
+  // minuten drukt hij de lesnaam weg). Daaronder staat de wachtlijst achter
+  // de bezetting, op de plek van de pijlernaam (de pijler blijft zichtbaar
+  // als kleur van de linkerrand).
+  const waitlistInline = waitlistLabel !== null && session.durationMin < 105;
 
   return (
     <button
@@ -34,11 +45,11 @@ export function AdminSessionBlock({ session, onSelect }: AdminSessionBlockProps)
         left: `calc(${leftPct}% + ${compact ? 2 : 4}px)`,
         width: `calc(${widthPct}% - ${compact ? 4 : 8}px)`,
       }}
-      title={`${session.className} om ${session.startLabel}, ${session.trainerName}${isCancelled ? ", vervalt" : ""}`}
+      title={`${session.className} om ${session.startLabel}, ${session.trainerName}${isCancelled ? ", vervalt" : ""}${waitlistLabel ? `, ${waitlistLabel}` : ""}`}
       className={`absolute ${isCancelled ? "z-0" : "z-10"} flex flex-col items-start gap-0.5 ${compact ? "px-1 py-1" : "px-3 py-2"} border border-[color:var(--ink-500)] border-l-4 ${tone} bg-bg-elevated text-left transition-colors duration-500 ease-[cubic-bezier(0.2,0.7,0.1,1)] hover:border-accent hover:bg-bg-elevated/80 cursor-pointer overflow-hidden ${
         isCancelled ? "opacity-40 border-dashed" : ""
       }`}
-      aria-label={`${session.className} om ${session.startLabel}${isCancelled ? ", vervalt" : ""}`}
+      aria-label={`${session.className} om ${session.startLabel}${isCancelled ? ", vervalt" : ""}${waitlistLabel ? `, ${waitlistLabel}` : ""}`}
     >
       <span className={`font-medium uppercase text-text-muted ${compact ? "text-[9px] tracking-tight" : "text-[10px] tracking-[0.18em]"}`}>
         {session.startLabel}
@@ -87,8 +98,16 @@ export function AdminSessionBlock({ session, onSelect }: AdminSessionBlockProps)
           ? // COPY: confirm met Marlon
             `${session.takenCount} geboekt`
           : `${session.takenCount}/${session.capacity}`}{" "}
-        · {PILLAR_LABELS[session.pillar as Pillar] ?? session.pillar}
+        ·{" "}
+        {waitlistInline ? (
+          <span className="text-accent">{waitlistLabel}</span>
+        ) : (
+          (PILLAR_LABELS[session.pillar as Pillar] ?? session.pillar)
+        )}
       </span>
+      )}
+      {!compact && waitlistLabel && !waitlistInline && (
+        <span className="text-[10px] text-accent leading-tight">{waitlistLabel}</span>
       )}
     </button>
   );

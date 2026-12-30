@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Download, Undo2 } from "lucide-react";
 import {
   loadParticipants,
@@ -14,7 +15,9 @@ import {
   type SessionSummary,
   type TrialRow,
 } from "@/lib/admin/attendance-actions";
+import type { SessionWaitlistRow } from "@/lib/admin/session-waitlist";
 import { TrialBookingsBlock } from "./TrialBookingsBlock";
+import { WaitlistBlock, type WaitlistAdded } from "./WaitlistBlock";
 import { AttendanceCheckbox } from "./AttendanceCheckbox";
 import { formatTimeRange, formatWeekdayDate } from "@/lib/format-date";
 
@@ -45,6 +48,13 @@ export interface AttendanceListProps {
    * deelnemers; tot die tijd geldt deze startwaarde.
    */
   initialTakenCount?: number;
+  /**
+   * Open wachtlijst (alleen admin, alleen geplande lessen in de toekomst).
+   * Het blok verschijnt alleen als canRefund waar is; de trainerweergave
+   * gebruikt dit component niet en krijgt de rijen ook niet.
+   */
+  initialWaitlist?: SessionWaitlistRow[];
+  initialWaitlistFailed?: boolean;
   canRefund: boolean;
   embedded?: boolean;
   /**
@@ -60,6 +70,8 @@ export function AttendanceList({
   initialGuests = [],
   initialTrials = [],
   initialTakenCount = 0,
+  initialWaitlist = [],
+  initialWaitlistFailed = false,
   canRefund,
   embedded = false,
   selfFetch = false,
@@ -69,6 +81,18 @@ export function AttendanceList({
   const [guests, setGuests] = useState<GuestRow[]>(initialGuests);
   const [trials, setTrials] = useState<TrialRow[]>(initialTrials);
   const [takenCount, setTakenCount] = useState<number>(initialTakenCount);
+  const [waitlist, setWaitlist] = useState<SessionWaitlistRow[]>(initialWaitlist);
+  const [waitlistFailed, setWaitlistFailed] = useState<boolean>(initialWaitlistFailed);
+  // Capaciteit als eigen state: toevoegen vanaf de wachtlijst kan een volle
+  // les met een plek vergroten. Een nieuwe waarde van de server (na
+  // router.refresh of een wijziging in het zijpaneel) wordt overgenomen.
+  const [capacity, setCapacity] = useState<number | null>(session.capacity);
+  const [serverCapacity, setServerCapacity] = useState<number | null>(session.capacity);
+  if (serverCapacity !== session.capacity) {
+    setServerCapacity(session.capacity);
+    setCapacity(session.capacity);
+  }
+  const router = useRouter();
   // Afgesloten door de cron close-sessions (fase-2-checkin-model.md PR 4):
   // wie niet als no-show stond telt als aanwezig. Corrigeren kan altijd.
   // Bij selfFetch komt de waarde met de deelnemers mee (het roosterblok
@@ -99,6 +123,9 @@ export function AttendanceList({
         setGuests(res.guests);
         setTrials(res.trials);
         setTakenCount(res.takenCount);
+        setWaitlist(res.waitlist);
+        setWaitlistFailed(res.waitlistFailed);
+        setCapacity(res.session.capacity);
         setClosedAt(res.session.closedAt);
       } else {
         setMessage({ tone: "error", text: res.message });
@@ -306,6 +333,30 @@ export function AttendanceList({
     setMessage({ tone: res.ok ? "success" : "error", text: res.message });
   }
 
+  // Toegevoegd vanaf de wachtlijst: lijst, totaal, capaciteit en wachtlijst
+  // verversen uit de respons. De dirty-maps blijven staan (ze hangen aan
+  // bookingId), dus niet-opgeslagen vinkjes gaan niet verloren.
+  // router.refresh() werkt de serverprops bij: het lesblok, het tablabel en
+  // de capaciteit in het rooster-zijpaneel.
+  function handleWaitlistAdded(res: WaitlistAdded, row: SessionWaitlistRow) {
+    if (res.fresh) {
+      setParticipants(res.participants);
+      setTakenCount(res.takenCount);
+      setCapacity(res.capacity);
+      setWaitlist(res.waitlist);
+      setWaitlistFailed(res.waitlistFailed);
+    } else {
+      setWaitlist((prev) => prev.filter((w) => w.entryId !== row.entryId));
+    }
+    const name = `${row.firstName} ${row.lastName}`.trim();
+    setMessage({
+      tone: "success",
+      // COPY: confirm met Marlon
+      text: `${name || "Het lid"} staat in de les.`,
+    });
+    router.refresh();
+  }
+
   function openRefund(p: ParticipantRow) {
     setRefundReason("");
     setRefundFor(p);
@@ -404,9 +455,9 @@ export function AttendanceList({
         <SummaryStat
           label="Totaal"
           value={
-            session.capacity === null
+            capacity === null
               ? String(stats.total)
-              : `${stats.total}/${session.capacity}`
+              : `${stats.total}/${capacity}`
           }
         />
         {closed ? (
@@ -416,6 +467,11 @@ export function AttendanceList({
           <SummaryStat label="Verwacht" value={String(Math.max(0, stats.total - stats.noShow))} />
         )}
         <SummaryStat label="No-show" value={String(stats.noShow)} tone="danger" />
+        {canRefund && waitlist.length > 0 && (
+          // Eigen teller: de wachtlijst telt nooit mee in Totaal.
+          // COPY: confirm met Marlon
+          <SummaryStat label="Wachtlijst" value={String(waitlist.length)} tone="accent" />
+        )}
         <div className="ml-auto flex items-center gap-3">
           {canRefund && active.length > 0 && (
             <button
@@ -620,6 +676,17 @@ export function AttendanceList({
         />
       )}
 
+      {/* Wachtlijst: onder deelnemers, gasten en proeflessen, boven de
+          geannuleerde blokken. Alleen voor admins; verborgen bij nul. */}
+      {!loading && canRefund && (
+        <WaitlistBlock
+          rows={waitlist}
+          failed={waitlistFailed}
+          disabled={pending}
+          onAdded={handleWaitlistAdded}
+        />
+      )}
+
       {cancelledGuests.length > 0 && (
         <details className="mb-8">
           <summary className="tmc-eyebrow cursor-pointer text-text-muted hover:text-text transition-colors">
@@ -760,14 +827,16 @@ function SummaryStat({
 }: {
   label: string;
   value: string;
-  tone?: "success" | "danger";
+  tone?: "success" | "danger" | "accent";
 }) {
   const valueClass =
     tone === "success"
       ? "text-[color:var(--success)]"
       : tone === "danger"
         ? "text-[color:var(--danger)]"
-        : "text-text";
+        : tone === "accent"
+          ? "text-accent"
+          : "text-text";
   return (
     <div className="flex flex-col">
       <span className="tmc-eyebrow">{label}</span>
