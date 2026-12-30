@@ -313,7 +313,7 @@ export function TrialBookingList({
       {selected && (
         <ScrollReveal delay={0.05}>
           <div
-            className={`bg-bg-elevated relative ${compact ? "p-4 md:p-10" : "p-8 md:p-10"}`}
+            className={`bg-bg-elevated relative ${compact ? "p-3 md:p-10" : "p-8 md:p-10"}`}
           >
             <div
               aria-hidden
@@ -322,7 +322,7 @@ export function TrialBookingList({
             <button
               type="button"
               onClick={() => setSelectedId(null)}
-              className={`text-xs font-medium uppercase tracking-[0.18em] text-text-muted hover:text-accent ${compact ? "mb-3 md:mb-6" : "mb-6"}`}
+              className={`text-xs font-medium uppercase tracking-[0.18em] text-text-muted hover:text-accent ${compact ? "mb-2 md:mb-6" : "mb-6"}`}
             >
               &larr; Andere sessie kiezen
             </button>

@@ -112,7 +112,7 @@ export function FreeTrialFlow({
       <Container className="max-w-3xl">
         {actieKaal && (
           // Alleen het woordmerk, zonder link, zoals op de actiepagina.
-          <p className="mb-4 md:mb-8 font-[family-name:var(--font-playfair)] text-xl tracking-[-0.01em] text-text">
+          <p className="mb-2 md:mb-8 font-[family-name:var(--font-playfair)] text-xl tracking-[-0.01em] text-text">
             The Movement <span className="text-accent">Club</span>
           </p>
         )}
@@ -120,10 +120,10 @@ export function FreeTrialFlow({
         <ScrollReveal>
           {actieKaal ? (
             <>
-              <span className="mb-3 md:mb-5 inline-flex items-center rounded-full border border-accent/60 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.16em] text-accent">
+              <span className="mb-2 md:mb-5 inline-flex items-center rounded-full border border-accent/60 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.16em] text-accent">
                 {actieKaal.pill}
               </span>
-              <h1 className="font-[family-name:var(--font-playfair)] text-3xl md:text-5xl text-text mb-4 md:mb-8 leading-[1.05] tracking-[-0.02em]">
+              <h1 className="font-[family-name:var(--font-playfair)] text-3xl md:text-5xl text-text mb-3 md:mb-8 leading-[1.05] tracking-[-0.02em]">
                 {/* COPY: confirm met Marlon */}
                 {preselectedSessionId && soort === "les" ? "Nog één stap." : "Kies je les."}
               </h1>
