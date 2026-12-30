@@ -3,8 +3,14 @@ import { redirect } from "next/navigation";
 import { resolveAttribution, withAttribution } from "@/lib/attribution/params";
 import { isActieSlug } from "@/lib/actie/core";
 import { lookupActiveLanding } from "@/lib/actie/lookup";
-import { ACTIE_SHARED, GOOGLE_SCORE, actieContent } from "@/lib/actie/content";
+import {
+  ACTIE_SHARED,
+  GOOGLE_SCORE,
+  YOGARUIMTE_PHOTO,
+  actieContent,
+} from "@/lib/actie/content";
 import { getRoosterPreview } from "@/lib/actie/rooster-preview";
+import { classRowFew } from "@/lib/actie/rooster-core";
 import { durationMinutes } from "@/lib/format-date";
 import { SITE } from "@/lib/constants";
 import { getTrainers } from "../../../../sanity/lib/fetch";
@@ -74,18 +80,38 @@ export default async function ActiePage({ params, searchParams }: PageProps) {
 
   // Tijden hier al opgemaakt in Europe/Amsterdam, zodat server en browser
   // dezelfde tekst renderen (geen hydratieverschil door de tijdzone).
+  const startBase = `/actie/${landing.slug}/start`;
   const rows: ActieRoosterRow[] = preview.map((item) => {
     const start = new Date(item.startAt);
+    const isVrij = item.kind === "vrij";
+    // Een lesrij gaat naar de startroute met de gekozen les; vrij trainen met
+    // de dag, zodat /proefles de slotkiezer van die dag opent.
+    const pick = isVrij
+      ? item.dayIso
+        ? `?soort=vrij&dag=${item.dayIso}`
+        : ""
+      : item.sessionId
+        ? `?sessie=${item.sessionId}`
+        : "";
+    const few = isVrij ? item.status === "few" : classRowFew(item.freeSpots);
     return {
       key: item.key,
+      href: withAttribution(`${startBase}${pick}`, attribution),
       day: dayFormat.format(start),
       time: timeFormat.format(start),
-      title: item.kind === "vrij" ? ACTIE_SHARED.vrijTrainenTitle : item.title,
-      duration:
-        item.kind === "vrij"
+      title: isVrij ? ACTIE_SHARED.vrijTrainenTitle : item.title,
+      meta: `${
+        isVrij
           ? ACTIE_SHARED.vrijTrainenDuration
-          : `${durationMinutes(start, new Date(item.endAt))} min`,
-      status: item.status,
+          : `${durationMinutes(start, new Date(item.endAt))} min`
+      }, ${isVrij ? ACTIE_SHARED.vrijTrainenTrainer : item.trainerFirstName}`,
+      badge: isVrij
+        ? few
+          ? ACTIE_SHARED.statusFew
+          : ACTIE_SHARED.statusFree
+        : few && item.freeSpots !== null
+          ? `${ACTIE_SHARED.statusFewPrefix} ${item.freeSpots}`
+          : ACTIE_SHARED.statusFree,
     };
   });
 
@@ -103,7 +129,11 @@ export default async function ActiePage({ params, searchParams }: PageProps) {
       shared={ACTIE_SHARED}
       googleScore={GOOGLE_SCORE}
       rows={rows}
-      photoUrl={photoUrl}
+      photo={{
+        kind: content.photo,
+        portraitUrl: photoUrl,
+        yoga: YOGARUIMTE_PHOTO,
+      }}
       startHref={withAttribution(`/actie/${landing.slug}/start`, attribution)}
       whatsappHref={`${SITE.whatsapp}?text=${encodeURIComponent(ACTIE_SHARED.whatsappText)}`}
       address={`${SITE.address.street}, ${SITE.address.zip} ${SITE.address.city}`}

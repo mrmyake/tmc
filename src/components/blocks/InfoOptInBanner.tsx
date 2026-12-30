@@ -81,6 +81,7 @@ export function InfoOptInBanner() {
     <AnimatePresence>
       {visible && (
         <motion.div
+          data-site-chrome
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12 }}

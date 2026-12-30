@@ -13,7 +13,7 @@ interface FooterProps {
 
 export function Footer({ settings }: FooterProps) {
   return (
-    <footer className="bg-bg-elevated">
+    <footer data-site-chrome className="bg-bg-elevated">
       <div
         aria-hidden
         className="h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent"

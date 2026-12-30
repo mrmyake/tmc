@@ -49,6 +49,7 @@ export function FreeTrialFlow({
   loggedIn = false,
   initialChoice = "none",
   attribution = {},
+  actieKaal = null,
 }: {
   soort: "les" | "vrij";
   options: TrialSessionOption[];
@@ -68,6 +69,12 @@ export function FreeTrialFlow({
   initialChoice?: "none" | "call";
   /** Advertentie- en campagneparameters uit de URL; reizen mee in de tabs en de boeking. */
   attribution?: AttributionParams;
+  /**
+   * Actiemodus: de bezoeker kwam via een geldige ?actie= (de pagina heeft
+   * dan ook de sitenavigatie en de footer verborgen). Kale kop met woordmerk,
+   * de pill van de slug en twee wettelijke links; geen inleiding.
+   */
+  actieKaal?: { pill: string; privacy: string; terms: string } | null;
 }) {
   const [choice, setChoice] = useState<"none" | "call">(initialChoice);
   const [refusal, setRefusal] = useState<TrialRefusalKind | null>(null);
@@ -101,10 +108,28 @@ export function FreeTrialFlow({
     }`;
 
   return (
-    <Section className="pt-32 md:pt-40 min-h-[80vh]">
+    <Section className={actieKaal ? "pt-5 md:pt-8 min-h-[80vh]" : "pt-32 md:pt-40 min-h-[80vh]"}>
       <Container className="max-w-3xl">
+        {actieKaal && (
+          // Alleen het woordmerk, zonder link, zoals op de actiepagina.
+          <p className="mb-2 md:mb-8 font-[family-name:var(--font-playfair)] text-xl tracking-[-0.01em] text-text">
+            The Movement <span className="text-accent">Club</span>
+          </p>
+        )}
         {loggedIn && <MemberHintBar />}
         <ScrollReveal>
+          {actieKaal ? (
+            <>
+              <span className="mb-2 md:mb-5 inline-flex items-center rounded-full border border-accent/60 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.16em] text-accent">
+                {actieKaal.pill}
+              </span>
+              <h1 className="font-[family-name:var(--font-playfair)] text-3xl md:text-5xl text-text mb-3 md:mb-8 leading-[1.05] tracking-[-0.02em]">
+                {/* COPY: confirm met Marlon */}
+                {preselectedSessionId && soort === "les" ? "Nog één stap." : "Kies je les."}
+              </h1>
+            </>
+          ) : (
+            <>
           <span className="inline-flex items-center gap-4 text-accent text-[11px] font-medium uppercase tracking-[0.3em] mb-8">
             <span aria-hidden className="w-12 h-px bg-accent" />
             {/* COPY: confirm met Marlon */}
@@ -132,6 +157,8 @@ export function FreeTrialFlow({
             </span>
             {GOOGLE_SCORE_TEXT}
           </p>
+            </>
+          )}
 
           {showLes && showVrij && (
             <nav aria-label="Soort proefles" className="flex flex-wrap gap-3 mb-10">
@@ -165,6 +192,7 @@ export function FreeTrialFlow({
             onRefused={setRefusal}
             attribution={attribution}
             initialSelectedId={preselectedSessionId}
+            compact={Boolean(actieKaal)}
           />
         ) : slotData ? (
           <VisitorSlotPicker
@@ -217,6 +245,22 @@ export function FreeTrialFlow({
             </Link>
           </div>
         </div>
+        {actieKaal && (
+          <p className="mt-8 flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-muted">
+            <Link
+              href="/privacybeleid"
+              className={`rounded-[4px] underline underline-offset-4 hover:text-accent ${FOCUS_RING}`}
+            >
+              {actieKaal.privacy}
+            </Link>
+            <Link
+              href="/voorwaarden"
+              className={`rounded-[4px] underline underline-offset-4 hover:text-accent ${FOCUS_RING}`}
+            >
+              {actieKaal.terms}
+            </Link>
+          </p>
+        )}
       </Container>
     </Section>
   );

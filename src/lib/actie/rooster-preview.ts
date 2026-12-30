@@ -1,10 +1,12 @@
 import "server-only";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
-import { getTrialSessionOptions } from "@/lib/trial-sessions";
+import { getOpeningTrialSessionOptions } from "@/lib/opening-trial/sessions";
+import { trialBookingMode } from "@/lib/mollie-mode";
 import { addDaysIsoAmsterdam, todayIsoAmsterdam } from "@/lib/format-date";
 import type { QuarterAvailability } from "@/lib/member/vrij-trainen-slots";
 import type { ActiePillarFilter } from "./core";
 import {
+  firstName,
   mergePreviewItems,
   previewStatus,
   vrijTrainenPreviewItems,
@@ -18,10 +20,11 @@ const HORIZON_DAYS = 14;
 const PREVIEW_CLASS_PILLARS = ["yoga_mobility", "kettlebell"];
 
 async function classItems(pillar: "yoga_mobility" | "kettlebell" | null): Promise<PreviewItem[]> {
-  // Dezelfde lijst als de boekingsstap: geplande lessen van de komende twee
-  // weken, volle lessen eruit. Zo toont de preview niets wat de bezoeker in
-  // de volgende stap niet kan kiezen.
-  const options = await getTrialSessionOptions({ withPrices: false, scope: pillar ?? "group" });
+  // Dezelfde lijst als /proefles: gratis lessen van de komende twee weken
+  // waar het openingsquotum nog niet vol is, met het aantal gratis plekken.
+  // Zo toont de preview niets wat de bezoeker in de volgende stap niet kan
+  // kiezen, en hetzelfde getal. Kids en senior horen niet bij de preview.
+  const options = await getOpeningTrialSessionOptions(pillar);
   return options
     .filter((o) => PREVIEW_CLASS_PILLARS.includes(o.pillar))
     .map((o) => ({
@@ -31,6 +34,10 @@ async function classItems(pillar: "yoga_mobility" | "kettlebell" | null): Promis
       endAt: o.endAt,
       title: o.className,
       status: previewStatus(o.spotsAvailable),
+      sessionId: o.id,
+      trainerFirstName: firstName(o.trainerName),
+      freeSpots: o.spotsAvailable,
+      dayIso: null,
     }));
 }
 
@@ -40,10 +47,13 @@ async function vrijItems(now: Date): Promise<PreviewItem[]> {
   const from = todayIsoAmsterdam(now);
   const to = addDaysIsoAmsterdam(from, HORIZON_DAYS - 1);
   // Alleen kwartieren binnen de aanwezigheid van Marlon
-  // (tmc.trainer_presence_windows), met het maximum tegelijk al verrekend.
-  const { data, error } = await admin.rpc("vrij_trainen_visitor_availability", {
+  // (tmc.trainer_presence_windows), met het maximum tegelijk al verrekend,
+  // en het openingsquotum van 4 gratis proefgasten per kwartier: dezelfde
+  // RPC en dezelfde is_test-modus als de slotkiezer op /proefles.
+  const { data, error } = await admin.rpc("vrij_trainen_opening_availability", {
     p_from: from,
     p_to: to,
+    p_is_test: trialBookingMode() === "test",
   });
   if (error) {
     console.error("[actie/rooster-preview] availability", error.code, error.message);
@@ -55,6 +65,7 @@ async function vrijItems(now: Date): Promise<PreviewItem[]> {
     booked: number;
     available: number;
     blocked: boolean;
+    opening_available?: number;
   };
   const bySession = new Map<string, QuarterAvailability[]>();
   for (const r of (data ?? []) as Row[]) {
@@ -62,7 +73,12 @@ async function vrijItems(now: Date): Promise<PreviewItem[]> {
     list.push({
       quarterStart: r.quarter_start,
       booked: r.booked,
-      available: r.available,
+      // Het kleinste van het gewone maximum en het openingsquotum, zoals
+      // loadVisitorSlotPicker.
+      available:
+        typeof r.opening_available === "number"
+          ? Math.min(r.available, r.opening_available)
+          : r.available,
       blocked: r.blocked,
     });
     bySession.set(r.session_id, list);

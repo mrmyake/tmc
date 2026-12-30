@@ -8,8 +8,16 @@ import {
   displayScopeFor,
   isActieSlug,
   parseActieCookieValue,
+  parseDagParam,
+  parseSessieParam,
+  parseSoortParam,
+  pickedRowQuery,
+  pickSessionById,
 } from "../../src/lib/actie/core.ts";
 import {
+  amsterdamDayIso,
+  classRowFew,
+  firstName,
   mergePreviewItems,
   previewStatus,
   vrijTrainenPreviewItems,
@@ -154,6 +162,10 @@ const item = (key: string, kind: "class" | "vrij", hour: number): PreviewItem =>
   endAt: new Date(T0 + (hour + 1) * 3_600_000).toISOString(),
   title: key,
   status: "free",
+  sessionId: kind === "class" ? `sess-${key}` : null,
+  trainerFirstName: kind === "class" ? "Marlon" : "",
+  freeSpots: kind === "class" ? 4 : null,
+  dayIso: kind === "vrij" ? "2026-11-17" : null,
 });
 
 test("samenvoegen: op starttijd, hoogstens limit rijen, en bij alles een vrij-trainen-rij", () => {
@@ -171,4 +183,77 @@ test("samenvoegen: op starttijd, hoogstens limit rijen, en bij alles een vrij-tr
     mergePreviewItems(classes, [], 2, null).map((i) => i.key),
     ["c1", "c2"],
   );
+});
+
+test("vrij trainen: de rij draagt de Amsterdamse dag voor de slotkiezer", () => {
+  const items = vrijTrainenPreviewItems("s1", range(0, 300), T0 - 60_000);
+  assert.equal(items[0].dayIso, "2026-11-17");
+  assert.equal(items[0].sessionId, null);
+  assert.equal(items[0].freeSpots, null);
+  // Vlak voor middernacht UTC is het in Amsterdam al de volgende dag.
+  assert.equal(amsterdamDayIso(Date.parse("2026-11-17T23:30:00Z")), "2026-11-18");
+});
+
+test("lesrij: Nog N bij 2 of minder gratis plekken, anders Gratis", () => {
+  assert.equal(classRowFew(1), true);
+  assert.equal(classRowFew(2), true);
+  assert.equal(classRowFew(3), false);
+  assert.equal(classRowFew(4), false);
+  assert.equal(classRowFew(null), false);
+  // Vrij trainen houdt zijn eigen drempel (previewStatus, 2).
+  assert.equal(previewStatus(2), "few");
+});
+
+test("trainer: alleen de voornaam", () => {
+  assert.equal(firstName("Marlon"), "Marlon");
+  assert.equal(firstName("Marlon de Vries"), "Marlon");
+  assert.equal(firstName("  Remi  "), "Remi");
+  assert.equal(firstName(""), "");
+});
+
+const UUID = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
+
+test("sessie-parameter: alleen een uuid, anders stil weg", () => {
+  assert.equal(parseSessieParam(UUID), UUID);
+  assert.equal(parseSessieParam(UUID.toUpperCase()), UUID);
+  for (const bad of ["", "abc", `${UUID}x`, `${UUID}&actie=x`, "../../etc", null, undefined, 5, [UUID]]) {
+    assert.equal(parseSessieParam(bad), null, String(bad));
+  }
+});
+
+test("soort- en dag-parameter: alleen vrij en een datum binnen de slotkiezer-horizon", () => {
+  assert.equal(parseSoortParam("vrij"), "vrij");
+  for (const bad of ["les", "Vrij", "", null, undefined]) assert.equal(parseSoortParam(bad), null);
+
+  const today = "2026-12-30";
+  assert.equal(parseDagParam("2026-12-30", today), "2026-12-30");
+  assert.equal(parseDagParam("2027-01-12", today), "2027-01-12"); // vandaag + 13
+  assert.equal(parseDagParam("2027-01-13", today), null); // vandaag + 14
+  assert.equal(parseDagParam("2026-12-29", today), null);
+  for (const bad of ["2026-02-30", "2026-13-01", "30-12-2026", "2026-12-3", "", "x", null, undefined]) {
+    assert.equal(parseDagParam(bad, today), null, String(bad));
+  }
+});
+
+test("gekozen rij: sessie gaat voor, vrij trainen heeft soort en dag samen nodig", () => {
+  const today = "2026-12-30";
+  assert.equal(pickedRowQuery({ sessie: UUID }, today), `sessie=${UUID}`);
+  assert.equal(pickedRowQuery({ sessie: UUID, soort: "vrij", dag: "2026-12-31" }, today), `sessie=${UUID}`);
+  assert.equal(pickedRowQuery({ soort: "vrij", dag: "2026-12-31" }, today), "soort=vrij&dag=2026-12-31");
+  assert.equal(pickedRowQuery({ soort: "vrij" }, today), "");
+  assert.equal(pickedRowQuery({ dag: "2026-12-31" }, today), "");
+  assert.equal(pickedRowQuery({ soort: "vrij", dag: "2027-02-01" }, today), "");
+  assert.equal(pickedRowQuery({ sessie: "nope", soort: "les", dag: "x" }, today), "");
+  assert.equal(pickedRowQuery({}, today), "");
+});
+
+test("voorselectie: alleen een sessie die in de lijst met gratis lessen staat", () => {
+  const options = [{ id: UUID }, { id: "11111111-2222-4333-8444-555555555555" }];
+  assert.equal(pickSessionById(options, UUID), UUID);
+  assert.equal(pickSessionById(options, UUID.toUpperCase()), UUID);
+  // Geldig maar niet (meer) in de lijst: stil terugvallen op de gewone lijst.
+  assert.equal(pickSessionById(options, "99999999-2222-4333-8444-555555555555"), null);
+  assert.equal(pickSessionById(options, "geen-uuid"), null);
+  assert.equal(pickSessionById(options, undefined), null);
+  assert.equal(pickSessionById([], UUID), null);
 });

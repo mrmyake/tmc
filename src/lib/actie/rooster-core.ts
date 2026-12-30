@@ -25,6 +25,40 @@ export interface PreviewItem {
   /** Lesnaam; bij vrij trainen leeg (de pagina zet er de vaste tekst voor in). */
   title: string;
   status: PreviewStatus;
+  /** Lessen: tmc.class_sessions.id, het id van de optie op /proefles. Niet uit de key halen. */
+  sessionId: string | null;
+  /** Lessen: voornaam van de trainer. Vrij trainen: leeg (Marlon staat in de vaste tekst). */
+  trainerFirstName: string;
+  /**
+   * Lessen: aantal gratis plekken dat nog over is (kleinste van capaciteit en
+   * openingsquotum). Vrij trainen: null (de rij toont alleen de status).
+   */
+  freeSpots: number | null;
+  /** Vrij trainen: de kalenderdag (YYYY-MM-DD, Europe/Amsterdam) voor de slotkiezer. */
+  dayIso: string | null;
+}
+
+/** Eerste woord van een weergavenaam ("Marlon de Vries" wordt "Marlon"). */
+export function firstName(displayName: string): string {
+  return displayName.trim().split(/\s+/)[0] ?? "";
+}
+
+const DAY_ISO = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" });
+
+/** Kalenderdag (YYYY-MM-DD) van een tijdstip in Europe/Amsterdam. */
+export function amsterdamDayIso(ms: number): string {
+  return DAY_ISO.format(new Date(ms));
+}
+
+/**
+ * Tot en met dit aantal gratis plekken toont een lesrij "Nog N"; daarboven
+ * "Gratis". Eigen drempel voor lesrijen: previewStatus (en dus
+ * FEW_SPOTS_THRESHOLD) blijft voor vrij trainen.
+ */
+export const CLASS_FEW_FREE_SPOTS = 2;
+
+export function classRowFew(freeSpots: number | null): boolean {
+  return freeSpots !== null && freeSpots <= CLASS_FEW_FREE_SPOTS;
 }
 
 /** Een proefuur vrij trainen is altijd 60 minuten (afgedwongen in SQL). */
@@ -72,6 +106,10 @@ export function vrijTrainenPreviewItems(
       endAt: new Date(cell.startMs + TRIAL_SLOT_MINUTES * 60_000).toISOString(),
       title: "",
       status: previewStatus(minAvailable),
+      sessionId: null,
+      trainerFirstName: "",
+      freeSpots: null,
+      dayIso: amsterdamDayIso(cell.startMs),
     });
     blockHasItem = true;
   }
