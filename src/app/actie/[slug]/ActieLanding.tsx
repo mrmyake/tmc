@@ -175,7 +175,7 @@ export function ActieLanding({
               priority
               sizes="(min-width: 900px) 560px, 100vw"
               onError={() => setYogaFailed(true)}
-              className="object-cover object-[center_48%] min-[900px]:object-center"
+              className="object-cover object-[center_34%] min-[900px]:object-center"
             />
           ) : (
             photo.portraitUrl && (
