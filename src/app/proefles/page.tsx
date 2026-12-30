@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { resolveAttribution, withAttribution } from "@/lib/attribution/params";
 import { lookupActiveLanding } from "@/lib/actie/lookup";
+import { actieContent, ACTIE_SHARED } from "@/lib/actie/content";
+import { pickSessionById } from "@/lib/actie/core";
 import { getOpeningTrialPeriod } from "@/lib/opening-trial/period";
 import {
   FREE_TRIAL_VIEW_FALLBACK,
@@ -35,6 +37,13 @@ export const metadata: Metadata = {
 // Dynamisch: de lijst is live en de campagneparameters komen uit de URL.
 export const dynamic = "force-dynamic";
 
+/**
+ * Verbergt de marketing-chrome (Navbar, Footer, InfoOptInBanner dragen
+ * data-site-chrome) op een actie-/proefles. Alleen weergave; de
+ * cookiemelding blijft staan.
+ */
+const ACTIE_CHROME_CSS = "[data-site-chrome]{display:none !important}";
+
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
@@ -54,7 +63,16 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  *   (/actie/[slug]/start). Alleen de slug, nooit een code. Hier server-side
  *   opgezocht voor het pijlerfilter; bij het boeken valideert de RPC hem
  *   opnieuw en schrijft trial_bookings.action_page.
+ * - ?sessie=<class_sessions.id>: de les die de bezoeker op de actiepagina
+ *   aantikte. Alleen een uuid die in de lijst met gratis lessen staat, anders
+ *   de gewone lijst; gaat voor op ?les=&tijd=. Het formulier staat dan open.
  * - ?kaart=bellen: opent direct het terugbelformulier.
+ *
+ * Met een geldige ?actie= (de slug bestaat, is actief en niet verlopen) is
+ * de pagina kaal: de sitenavigatie, de sitefooter en de nieuwsbriefbanner
+ * zijn verborgen met een stijlregel die server-side meekomt, dus zonder
+ * flits. Een ongeldige of verlopen slug houdt de gewone chrome, en de
+ * noodrem-tak hierboven ook.
  */
 export default async function ProeflesPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -113,21 +131,37 @@ export default async function ProeflesPage(props: {
     singleClassPriceLabel(),
   ]);
 
+  const preselectedSessionId =
+    soort === "les"
+      ? (pickSessionById(options, first(sp.sessie)) ??
+        pickPreselectedSessionId(options, first(sp.les), first(sp.tijd)))
+      : null;
+
   return (
-    <FreeTrialFlow
-      soort={soort}
-      options={options}
-      slotData={slotData}
-      showLes={showLes}
-      showVrij={showVrij}
-      campaignSlug={landing?.slug ?? null}
-      preselectedSessionId={
-        soort === "les" ? pickPreselectedSessionId(options, first(sp.les), first(sp.tijd)) : null
-      }
-      singleClassPriceLabel={priceLabel}
-      loggedIn={loggedIn}
-      initialChoice={first(sp.kaart) === "bellen" ? "call" : "none"}
-      attribution={attribution}
-    />
+    <>
+      {landing && <style>{ACTIE_CHROME_CSS}</style>}
+      <FreeTrialFlow
+        soort={soort}
+        options={options}
+        slotData={slotData}
+        showLes={showLes}
+        showVrij={showVrij}
+        campaignSlug={landing?.slug ?? null}
+        preselectedSessionId={preselectedSessionId}
+        singleClassPriceLabel={priceLabel}
+        loggedIn={loggedIn}
+        initialChoice={first(sp.kaart) === "bellen" ? "call" : "none"}
+        attribution={attribution}
+        actieKaal={
+          landing
+            ? {
+                pill: actieContent(landing.slug).pill,
+                privacy: ACTIE_SHARED.privacy,
+                terms: ACTIE_SHARED.terms,
+              }
+            : null
+        }
+      />
+    </>
   );
 }

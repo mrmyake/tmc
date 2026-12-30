@@ -75,6 +75,7 @@ export function Navbar() {
 
   return (
     <header
+      data-site-chrome
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-[cubic-bezier(0.2,0.7,0.1,1)] ${
         chromeOpen
           ? "bg-bg/70 backdrop-blur-md border-b border-bg-subtle"

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { attributionQuery, parseAttribution } from "@/lib/attribution/params";
 import { lookupActiveLanding } from "@/lib/actie/lookup";
+import { pickedRowQuery } from "@/lib/actie/core";
+import { todayIsoAmsterdam } from "@/lib/format-date";
 
 // Dynamisch: leest de database. Nooit prefetchen of cachen.
 export const dynamic = "force-dynamic";
@@ -28,6 +30,11 @@ function go(origin: string, path: string, attr: string, status: 303 | 307): Next
  *   die hem valideert en in trial_bookings.action_page schrijft.
  * - Onbekende, inactieve of verlopen slug: 307 naar /proefles zonder slug.
  *   Dat is nog steeds de gratis proefles.
+ * - Een tik op een rij van de roosterpreview geeft die keuze mee:
+ *   `sessie=<class_sessions.id>` (alleen een uuid) of `soort=vrij&dag=<YYYY-MM-DD>`
+ *   (alleen die waarde, en een dag binnen de horizon van de slotkiezer).
+ *   Alles anders valt stil weg; /proefles valideert de les opnieuw tegen de
+ *   lijst, en tmc.book_opening_trial beslist bij het boeken.
  * - Attributieparameters (gclid, gbraid, wbraid, fbclid, utm_*, lp) gaan
  *   ongewijzigd mee naar de boekingsstap (B11).
  */
@@ -39,5 +46,18 @@ export async function GET(request: Request, ctx: { params: Promise<{ slug: strin
   const landing = await lookupActiveLanding(slug);
   if (!landing) return go(url.origin, "/proefles", attr, 307);
 
-  return go(url.origin, `/proefles?actie=${landing.slug}`, attr, 303);
+  const picked = pickedRowQuery(
+    {
+      sessie: url.searchParams.get("sessie"),
+      soort: url.searchParams.get("soort"),
+      dag: url.searchParams.get("dag"),
+    },
+    todayIsoAmsterdam(),
+  );
+  return go(
+    url.origin,
+    `/proefles?actie=${landing.slug}${picked ? `&${picked}` : ""}`,
+    attr,
+    303,
+  );
 }

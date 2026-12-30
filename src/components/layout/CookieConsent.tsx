@@ -10,6 +10,7 @@ import {
 import { needsConsentPrompt } from "@/lib/consent-core";
 import { Button } from "@/components/ui/Button";
 import { QuietLink } from "@/components/ui/QuietLink";
+import Link from "next/link";
 
 /**
  * Cookiebanner met twee categorieen (spec-conversiemeting.md,
@@ -20,6 +21,11 @@ import { QuietLink } from "@/components/ui/QuietLink";
  * Verschijnt zonder keuze, en eenmalig opnieuw bij een keuze in het oude
  * formaat (die ging alleen over analytisch). De link "Cookie-instellingen"
  * (CookieSettingsButton) heropent hem met de huidige keuze voorgevuld.
+ *
+ * Onder 640 px breed is de dichte toestand compact (een zin, twee even
+ * brede knoppen, hoogstens 150 px); "Zelf kiezen" opent daar het gewone
+ * uitgebreide paneel. Vanaf 640 px, en zodra het paneel uitgeklapt is,
+ * verandert er niets. Keuzes, opslag en logica zijn in beide gelijk.
  *
  * Een component, twee mounts: SiteShell en, via ProgrammaCookieConsent, de
  * layout van /12-weken-programma. Het gedrag is daardoor overal gelijk.
@@ -80,11 +86,63 @@ export function CookieConsent() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="fixed bottom-0 left-0 right-0 z-50 p-4 md:p-6"
+          className={`fixed bottom-0 left-0 right-0 z-50 ${expanded ? "p-4 md:p-6" : "p-0 sm:p-4 md:p-6"}`}
           role="dialog"
           aria-label="Cookie-instellingen"
         >
-          <div className="mx-auto max-w-3xl max-h-[85vh] overflow-y-auto bg-bg-elevated border border-bg-subtle p-6 md:p-8 shadow-2xl">
+          <div
+            className={`mx-auto max-w-3xl max-h-[85vh] overflow-y-auto bg-bg-elevated border border-bg-subtle shadow-2xl ${expanded ? "p-6 md:p-8" : "p-4 sm:p-6 md:p-8"}`}
+            style={
+              expanded
+                ? undefined
+                : { paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))" }
+            }
+          >
+            {/* Compact, alleen op een telefoon en alleen dicht. */}
+            {!expanded && (
+              <div className="sm:hidden">
+                <p className="text-text-muted text-[13px] leading-snug">
+                  {/* COPY: confirm met Marlon */}
+                  Mogen we je bezoek meten? Alleen statistieken en advertentiemeting, geen profielen.{" "}
+                  <Link
+                    href="/privacybeleid"
+                    className="text-text underline underline-offset-4 decoration-text-muted/40 hover:text-accent"
+                  >
+                    {/* COPY: confirm met Marlon */}
+                    Privacy
+                  </Link>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(true)}
+                    className="text-text underline underline-offset-4 decoration-text-muted/40 hover:text-accent cursor-pointer"
+                  >
+                    {/* COPY: confirm met Marlon */}
+                    Zelf kiezen
+                  </button>
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => save({ analytics: true, ads: true })}
+                    className="inline-flex min-h-[44px] items-center justify-center bg-accent border border-accent text-bg text-xs font-medium uppercase tracking-[0.18em] cursor-pointer active:scale-[0.99]"
+                  >
+                    {/* COPY: confirm met Marlon */}
+                    Accepteren
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => save({ analytics: false, ads: false })}
+                    className="inline-flex min-h-[44px] items-center justify-center border border-text-muted/30 text-text text-xs font-medium uppercase tracking-[0.18em] cursor-pointer active:scale-[0.99]"
+                  >
+                    {/* COPY: confirm met Marlon */}
+                    Weigeren
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className={expanded ? "" : "hidden sm:block"}>
             <p className="text-text text-sm leading-relaxed mb-1">
               {/* COPY: confirm met Marlon */}
               Wij gebruiken cookies
@@ -193,6 +251,7 @@ export function CookieConsent() {
                   Zelf kiezen
                 </Button>
               )}
+            </div>
             </div>
           </div>
         </motion.div>
