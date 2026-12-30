@@ -70,7 +70,7 @@ export const PauseDialog = forwardRef<HTMLDialogElement, PauseDialogProps>(
       <dialog
         ref={ref}
         aria-labelledby="pause-dialog-title"
-        className="bg-transparent p-0 w-full max-w-md backdrop:bg-bg/60 backdrop:backdrop-blur-sm"
+        className="m-auto bg-transparent p-0 w-full max-w-md backdrop:bg-bg/60 backdrop:backdrop-blur-sm"
       >
         <div className="bg-bg border border-[color:var(--ink-500)] p-8 md:p-10 text-text">
           <div className="flex items-start justify-between mb-6">
