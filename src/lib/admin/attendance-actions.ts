@@ -23,6 +23,8 @@ import {
 } from "@/lib/attendance/guest-core";
 import { isTrialBookingSource, type TrialBookingSource } from "@/lib/opening-trial/rules";
 import { isMissingColumnError } from "@/lib/supabase/missing-column";
+import { loadSessionWaitlist } from "./session-waitlist-query";
+import type { SessionWaitlistRow } from "./session-waitlist";
 
 export type AttendanceStatus = "booked" | "attended" | "no_show" | "cancelled";
 
@@ -237,6 +239,16 @@ export async function loadParticipants(
        * met dezelfde regels (zonder promoties, die vervallen bij annulering).
        */
       takenCount: number;
+      /**
+       * Open wachtlijst van de sessie (spec-community-growth.md, sectie
+       * Wachtlijst): aangeboden plekken eerst, daarna de wachtenden op rang.
+       * Alleen voor admins en alleen voor geplande lessen in de toekomst;
+       * een trainer krijgt altijd een lege lijst. Telt nooit mee in
+       * takenCount: een open promotie zit daar al in.
+       */
+      waitlist: SessionWaitlistRow[];
+      /** De wachtlijst kon niet worden geladen; de rest van de lijst wel. */
+      waitlistFailed: boolean;
     }
   | { ok: false; message: string }
 > {
@@ -578,7 +590,28 @@ export async function loadParticipants(
     ).length;
   const takenCount = availabilityRes.data?.taken_count ?? fallbackTaken;
 
-  return { ok: true, session, participants, guests, trials, takenCount };
+  // Wachtlijst: alleen voor admins. Voor een trainer vraagt de helper niets
+  // op en komt er een lege lijst terug.
+  const waitlistRes = await loadSessionWaitlist(admin, {
+    role: auth.ctx.role,
+    session: {
+      id: session.id,
+      status: session.status,
+      startAt: session.startAt,
+      pillar: session.pillar,
+    },
+  });
+
+  return {
+    ok: true,
+    session,
+    participants,
+    guests,
+    trials,
+    takenCount,
+    waitlist: waitlistRes.rows,
+    waitlistFailed: waitlistRes.failed,
+  };
 }
 
 // ----------------------------------------------------------------------------

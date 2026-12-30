@@ -33,6 +33,8 @@ export default async function AdminSessionPage(props: {
         initialGuests={res.guests}
         initialTrials={res.trials}
         initialTakenCount={res.takenCount}
+        initialWaitlist={res.waitlist}
+        initialWaitlistFailed={res.waitlistFailed}
         canRefund
       />
     </div>

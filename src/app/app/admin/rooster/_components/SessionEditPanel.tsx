@@ -23,6 +23,15 @@ import {
   type AdminSessionBlockData,
   type AdminTrainerOption,
 } from "./types";
+import {
+  buildSavePatch,
+  isSavePatchDirty,
+  panelServerValues,
+  reconcileCapacity,
+  reconcileField,
+  reconcileNotes,
+  type PanelServerValues,
+} from "./panel-form";
 
 type PanelTab = "edit" | "participants";
 /** Eenmalige wijziging die open staat (spec-session-overrides.md). */
@@ -58,27 +67,51 @@ export function SessionEditPanel({
   const [cancelReason, setCancelReason] = useState("");
   const [tab, setTab] = useState<PanelTab>("edit");
   const lastFocusedRef = useRef<HTMLElement | null>(null);
+  // De serverwaarden waarmee het formulier het laatst is gevuld, per sessie.
+  const syncedRef = useRef<{ id: string; server: PanelServerValues } | null>(null);
 
   const open = Boolean(session);
 
-  // Reset form when a new session is opened.
+  // Een andere sessie (of het paneel gaat open): alles resetten. Dezelfde
+  // sessie met nieuwe serverwaarden (router.refresh, bijvoorbeeld nadat
+  // iemand vanaf de wachtlijst is toegevoegd en de capaciteit is verhoogd):
+  // tab, modus, melding en annuleerreden blijven staan en elk formulierveld
+  // neemt de nieuwe serverwaarde over tenzij de gebruiker het zelf had
+  // gewijzigd. Zie panel-form.ts.
   useEffect(() => {
-    if (session) {
-      lastFocusedRef.current = document.activeElement as HTMLElement;
-      setTrainerId(session.trainerId);
+    if (!session) {
+      if (syncedRef.current) lastFocusedRef.current?.focus?.();
+      syncedRef.current = null;
+      return;
+    }
+    const next = panelServerValues(session);
+    const prev = syncedRef.current;
+    if (!prev || prev.id !== session.id) {
+      // Alleen bij het openen: de focus van voor het paneel onthouden.
+      if (!prev) lastFocusedRef.current = document.activeElement as HTMLElement;
+      setTrainerId(next.trainerId);
       setPillarConfirmed(false);
-      setNewStartTime(session.startLabel);
-      setNewDuration(session.durationMin);
-      setCapacity(session.capacity);
-      setNotes(session.notes ?? "");
-      setBlocksFreeTraining(session.blocksFreeTraining);
+      setNewStartTime(next.startLabel);
+      setNewDuration(next.durationMin);
+      setCapacity(next.capacity);
+      setNotes(next.notes ?? "");
+      setBlocksFreeTraining(next.blocksFreeTraining);
       setResult(null);
       setMode(null);
       setCancelReason("");
       setTab("edit");
     } else {
-      lastFocusedRef.current?.focus?.();
+      const before = prev.server;
+      setTrainerId((v) => reconcileField(v, before.trainerId, next.trainerId));
+      setNewStartTime((v) => reconcileField(v, before.startLabel, next.startLabel));
+      setNewDuration((v) => reconcileField(v, before.durationMin, next.durationMin));
+      setCapacity((v) => reconcileCapacity(v, before.capacity, next.capacity));
+      setNotes((v) => reconcileNotes(v, before.notes, next.notes));
+      setBlocksFreeTraining((v) =>
+        reconcileField(v, before.blocksFreeTraining, next.blocksFreeTraining),
+      );
     }
+    syncedRef.current = { id: session.id, server: next };
   }, [session]);
 
   useEffect(() => {
@@ -92,12 +125,11 @@ export function SessionEditPanel({
 
   function save() {
     if (!session) return;
-    const patch: Parameters<typeof adminUpdateSession>[0] = { id: session.id };
-    if (capacity !== session.capacity) patch.capacity = capacity;
-    if ((notes || null) !== (session.notes || null)) patch.notes = notes;
-    if (blocksFreeTraining !== session.blocksFreeTraining) {
-      patch.blocksFreeTraining = blocksFreeTraining;
-    }
+    const patch = buildSavePatch(
+      session.id,
+      { capacity, notes, blocksFreeTraining },
+      session,
+    );
 
     startTransition(async () => {
       const res = await adminUpdateSession(patch);
@@ -167,9 +199,9 @@ export function SessionEditPanel({
   );
   const dirty =
     session !== null &&
-    (capacity !== session.capacity ||
-      (notes || null) !== (session.notes || null) ||
-      blocksFreeTraining !== session.blocksFreeTraining);
+    isSavePatchDirty(
+      buildSavePatch(session.id, { capacity, notes, blocksFreeTraining }, session),
+    );
 
   return (
     <AnimatePresence>
