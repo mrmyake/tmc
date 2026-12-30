@@ -110,7 +110,7 @@ export default async function ActiePage({ params, searchParams }: PageProps) {
           ? ACTIE_SHARED.statusFew
           : ACTIE_SHARED.statusFree
         : few && item.freeSpots !== null
-          ? ACTIE_SHARED.statusFewCount(item.freeSpots)
+          ? `${ACTIE_SHARED.statusFewPrefix} ${item.freeSpots}`
           : ACTIE_SHARED.statusFree,
       few,
     };

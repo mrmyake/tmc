@@ -52,7 +52,7 @@ export const ACTIE_SHARED = {
   // Een rij vrij trainen kent geen aantal en toont "Gratis" of "Bijna vol".
   statusFree: "Gratis",
   statusFew: "Bijna vol",
-  statusFewCount: (n: number) => `Nog ${n}`,
+  statusFewPrefix: "Nog",
   vrijTrainenTrainer: "Marlon",
   vrijTrainenTitle: "Vrij trainen",
   vrijTrainenDuration: "60 min",
