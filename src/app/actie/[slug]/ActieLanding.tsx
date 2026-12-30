@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
+import { ChevronRight, MessageCircle } from "lucide-react";
 import { pushDataLayer } from "@/lib/data-layer";
 
 /**
@@ -32,8 +32,6 @@ export interface ActieRoosterRow {
   meta: string;
   /** Rechts in de rij: "Gratis", "Nog 2" of "Bijna vol". */
   badge: string;
-  /** Weinig plekken: het label krijgt de accentkleur. */
-  few: boolean;
 }
 
 /** Foto bovenaan: de yogaruimte (met terugval op het portret) of het portret. */
@@ -231,7 +229,7 @@ export function ActieLanding({
                       onClick={() =>
                         pushDataLayer("proefles_cta_click", { variant: "actie_les", slug })
                       }
-                      className={`flex min-h-[54px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-stone-100/5 min-[900px]:gap-4 min-[900px]:py-4 ${FOCUS_RING}`}
+                      className={`flex min-h-[54px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-stone-100/[0.07] active:bg-stone-100/[0.12] min-[900px]:gap-4 min-[900px]:py-4 ${FOCUS_RING}`}
                     >
                       <div className="w-[78px] shrink-0 whitespace-nowrap min-[900px]:w-[76px]">
                         <div className="text-[11px] uppercase tracking-[0.08em] text-stone-100/62 min-[900px]:text-xs">
@@ -245,10 +243,9 @@ export function ActieLanding({
                         <div className="truncate text-sm font-medium text-stone-100">{row.title}</div>
                         <div className="mt-0.5 truncate text-xs text-stone-100/62">{row.meta}</div>
                       </div>
-                      <span
-                        className={`shrink-0 text-xs font-medium ${row.few ? "text-accent" : "text-stone-100/62"}`}
-                      >
+                      <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-accent">
                         {row.badge}
+                        <ChevronRight size={16} strokeWidth={1.75} aria-hidden />
                       </span>
                     </a>
                   </li>

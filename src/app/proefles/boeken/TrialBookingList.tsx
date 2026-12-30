@@ -72,6 +72,12 @@ interface Props {
    * een id dat niet in de lijst staat doet niets.
    */
   initialSelectedId?: string | null;
+  /**
+   * Compacte formulierkaart (alleen de actiemodus van /proefles): kleinere
+   * binnenmarge en minder ruimte, zodat de boekknop op een telefoon zonder
+   * scrollen in beeld staat. Velden, validatie en actie zijn gelijk.
+   */
+  compact?: boolean;
 }
 
 export function TrialBookingList({
@@ -84,6 +90,7 @@ export function TrialBookingList({
   onRefused,
   attribution = {},
   initialSelectedId = null,
+  compact = false,
 }: Props) {
   const isCode = mode === "code";
   const isFree = mode === "free";
@@ -99,6 +106,10 @@ export function TrialBookingList({
   const [formStarted, setFormStarted] = useState(false);
 
   const selected = options.find((o) => o.id === selectedId) ?? null;
+  // Compact: een tikhoogte van 44 px (py-2.5 plus regelhoogte) in plaats van 48 px.
+  const inputClasses = compact
+    ? fieldInputClasses.replace("py-3", "py-2.5 md:py-3")
+    : fieldInputClasses;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -301,7 +312,9 @@ export function TrialBookingList({
 
       {selected && (
         <ScrollReveal delay={0.05}>
-          <div className="bg-bg-elevated p-8 md:p-10 relative">
+          <div
+            className={`bg-bg-elevated relative ${compact ? "p-4 md:p-10" : "p-8 md:p-10"}`}
+          >
             <div
               aria-hidden
               className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent"
@@ -309,14 +322,14 @@ export function TrialBookingList({
             <button
               type="button"
               onClick={() => setSelectedId(null)}
-              className="text-xs font-medium uppercase tracking-[0.18em] text-text-muted hover:text-accent mb-6"
+              className={`text-xs font-medium uppercase tracking-[0.18em] text-text-muted hover:text-accent ${compact ? "mb-3 md:mb-6" : "mb-6"}`}
             >
               &larr; Andere sessie kiezen
             </button>
             <p className="text-text text-sm font-medium mb-1">
               {selected.className} &middot; {selected.pillarLabel}
             </p>
-            <p className="text-text-muted text-xs mb-8">
+            <p className={`text-text-muted text-xs ${compact ? "mb-4 md:mb-8" : "mb-8"}`}>
               {formatWeekdayDate(new Date(selected.startAt))} &middot;{" "}
               {formatTimeRange(
                 new Date(selected.startAt),
@@ -334,7 +347,14 @@ export function TrialBookingList({
               )}
             </p>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form
+              onSubmit={handleSubmit}
+              className={
+                compact
+                  ? "space-y-4 md:space-y-6 [&_.tmc-eyebrow]:mb-1 md:[&_.tmc-eyebrow]:mb-2"
+                  : "space-y-6"
+              }
+            >
               <Field label="Naam">
                 <input
                   type="text"
@@ -348,7 +368,7 @@ export function TrialBookingList({
                     }
                   }}
                   onChange={(e) => setName(e.target.value)}
-                  className={fieldInputClasses}
+                  className={inputClasses}
                 />
               </Field>
               <Field label="E-mailadres">
@@ -358,7 +378,7 @@ export function TrialBookingList({
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={fieldInputClasses}
+                  className={inputClasses}
                 />
               </Field>
               <Field
@@ -372,7 +392,7 @@ export function TrialBookingList({
                   autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className={fieldInputClasses}
+                  className={inputClasses}
                 />
               </Field>
               {error && (
