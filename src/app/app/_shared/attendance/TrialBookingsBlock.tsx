@@ -281,7 +281,7 @@ export function TrialBookingsBlock({
         <dialog
           ref={dialogRef}
           onClose={closeCancel}
-          className="bg-bg border border-[color:var(--ink-500)] text-text p-8 w-[min(92vw,480px)] backdrop:bg-bg/55 backdrop:backdrop-blur-sm"
+          className="m-auto bg-bg border border-[color:var(--ink-500)] text-text p-8 w-[min(92vw,480px)] backdrop:bg-bg/55 backdrop:backdrop-blur-sm"
         >
           <h3 className="font-[family-name:var(--font-playfair)] text-2xl md:text-3xl tracking-[-0.01em] mb-2">
             {/* COPY: confirm met Marlon */}

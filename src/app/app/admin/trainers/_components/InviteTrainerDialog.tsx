@@ -92,7 +92,7 @@ export function InviteTrainerDialog({
     <dialog
       ref={ref}
       onClose={close}
-      className="bg-bg border border-[color:var(--ink-500)] text-text p-8 w-[min(92vw,560px)] backdrop:bg-bg/55 backdrop:backdrop-blur-sm"
+      className="m-auto bg-bg border border-[color:var(--ink-500)] text-text p-8 w-[min(92vw,560px)] backdrop:bg-bg/55 backdrop:backdrop-blur-sm"
     >
       <div className="flex items-start justify-between mb-5">
         <div>
